@@ -184,8 +184,8 @@ const url = x => { x = str(x, 200); return /^https:\/\//.test(x) ? x : '' };
 
 const shards = env => { const a = []; for (let i = 1; env['IMG' + i]; i++) a.push(env['IMG' + i]); return a };
 const picReady = new Set();
-// القطعة اللي تفضل نافدة 24 ساعة صورتها بتتمسح عشان المساحة، وبياناتها بتفضل. المهلة عشان لو رجعت بمرتجع أو طلب اتلغى
-const SOLD_MS = 864e5; let swept = 0;
+// القطعة اللي تفضل نافدة 12 ساعة صورتها بتتمسح عشان المساحة، وبياناتها بتفضل. المهلة عشان لو رجعت بمرتجع أو طلب اتلغى
+const SOLD_MS = 432e5; let swept = 0;
 async function sweep(env) {
   const db = env.DB, now = Date.now(); if (now - swept < 6e5) return; swept = now;
   const go = await db.prepare(`INSERT INTO meta VALUES('sweep',?1) ON CONFLICT(k) DO UPDATE SET x=?1 WHERE CAST(x AS INTEGER)<?2 RETURNING x`).bind(String(now), now - 18e5).first(); if (!go) return;
