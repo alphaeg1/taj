@@ -130,6 +130,8 @@ const nextHc = x => x ? `(SELECT '${x}'||(coalesce(max(CAST(substr(hc,${x.length
 // مرة واحدة بس: القطع اللي اترفعت قبل الترقيم تاخد أكوادها
 let filled = false;
 async function fill(db) { if (filled) return; if (!(await db.prepare(`SELECT 1 FROM meta WHERE k='hc1'`).first())) { const r = (await db.prepare(`SELECT id,c FROM prods WHERE del=0 AND hc='' ORDER BY code LIMIT 500`).all()).results, a = []; for (const p of r) { const x = await pxOf(db, p.c); if (x) a.push(db.prepare(`UPDATE prods SET hc=${nextHc(x)},v=${V} WHERE id=? AND hc=''`).bind(p.id)) } await db.batch([db.prepare(`INSERT INTO meta VALUES('hc1','1')`), bump(db), ...a]).catch(e => { if (!/UNIQUE/.test(e.message)) throw e }) } filled = true }
+// المرتجع مسموح 12 ساعة بس من وقت البيع، وفوقها 5 دقايق لفرق ساعات الأجهزة
+const RET_MS = 432e5, inTime = (o, s) => { if (tsOk(o.ts) - s.ts > RET_MS + 3e5) throw new E('فات أكتر من 12 ساعة على الفاتورة، والمرتجع اتقفل') };
 const need = (u, ...r) => { if (!r.includes(u.role)) throw new E('حسابك لا يسمح بهذه العملية', 403) };
 const tsOk = x => { const n = Number(x), now = Date.now(); return n > now - 90 * 864e5 && n < now + 36e5 ? Math.round(n) : now };
 async function op(env, u, o) {
@@ -139,10 +141,10 @@ async function op(env, u, o) {
   if (o.k === 'sale') { need(u, 'owner', 'cashier');
     if (!Array.isArray(o.it) || !o.it.length || o.it.length > 40) throw new E('الفاتورة فارغة أو أكبر من 40 صنفًا');
     st = await saleStmts(db, { id, no: str(o.no, 20), ts: tsOk(o.ts), it: o.it.map(x => ({ id: okId(x.id), p: int(x.p), q: int(x.q, 1, 999) })), d: int(o.d || 0), pay: int(o.pay, 0, 3), ph: str(o.ph, 11) }, u, 0, true) }
-  else if (o.k === 'void') { need(u, 'owner', 'cashier'); const s = await P('SELECT * FROM sales WHERE id=?', okId(o.sale)).first(); if (!s) throw new E('الفاتورة غير موجودة'); const it = JSON.parse(s.it), g = it.reduce((a, x) => a + x.p * x.q, 0);
+  else if (o.k === 'void') { need(u, 'owner', 'cashier'); const s = await P('SELECT * FROM sales WHERE id=?', okId(o.sale)).first(); if (!s) throw new E('الفاتورة غير موجودة'); inTime(o, s); const it = JSON.parse(s.it), g = it.reduce((a, x) => a + x.p * x.q, 0);
     st = [P('INSERT INTO guard VALUES((SELECT CASE void WHEN 0 THEN 1 END FROM sales WHERE id=?))', s.id), P('DELETE FROM guard'), bump(db), P(`UPDATE sales SET void=1,rt=json_insert(coalesce(rt,'[]'),'$[#]',json(?)),v=${V} WHERE id=?`, JSON.stringify({ ts: tsOk(o.ts), a: s.t, all: 1 }), s.id), ...it.map(x => P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, x.q, x.id)), ...tally(db, s.day, it, s.t, s.cost, g, -1)] }
   else if (o.k === 'ret') { need(u, 'owner', 'cashier'); // مرتجع جزء من الفاتورة. الخصم بيتوزع بنسبة القطع، زي applyRet في core.js
-    const s = await P('SELECT * FROM sales WHERE id=?', okId(o.sale)).first(); if (!s) throw new E('الفاتورة غير موجودة'); if (s.void) throw new E('الفاتورة دي مرتجعة بالكامل'); if (!Array.isArray(o.r) || !o.r.length || o.r.length > 40) throw new E('اختار القطع المرتجعة');
+    const s = await P('SELECT * FROM sales WHERE id=?', okId(o.sale)).first(); if (!s) throw new E('الفاتورة غير موجودة'); if (s.void) throw new E('الفاتورة دي مرتجعة بالكامل'); inTime(o, s); if (!Array.isArray(o.r) || !o.r.length || o.r.length > 40) throw new E('اختار القطع المرتجعة');
     const was = JSON.parse(s.it), it = was.map(x => ({ ...x })), key = x => [x.id, x.p, x.cl || '', x.sz || ''].join('|'), back = [];
     for (const y of o.r) { const x = it.find(x => key(x) === key(y)), q = int(y.q, 1, 999); if (!x || x.q < q) throw new E('القطعة دي اترجعت قبل كده'); x.q -= q; back.push({ ...x, q }) }
     const left = it.filter(x => x.q > 0); if (!left.length) return op(env, u, { ...o, k: 'void' });
@@ -184,8 +186,8 @@ const url = x => { x = str(x, 200); return /^https:\/\//.test(x) ? x : '' };
 
 const shards = env => { const a = []; for (let i = 1; env['IMG' + i]; i++) a.push(env['IMG' + i]); return a };
 const picReady = new Set();
-// القطعة اللي تفضل نافدة 12 ساعة صورتها بتتمسح عشان المساحة، وبياناتها بتفضل. المهلة عشان لو رجعت بمرتجع أو طلب اتلغى
-const SOLD_MS = 432e5; let swept = 0;
+// القطعة اللي تفضل نافدة 24 ساعة صورتها بتتمسح عشان المساحة، وبياناتها بتفضل. المهلة عشان لو رجعت بمرتجع أو طلب اتلغى
+const SOLD_MS = 864e5; let swept = 0;
 async function sweep(env) {
   const db = env.DB, now = Date.now(); if (now - swept < 6e5) return; swept = now;
   const go = await db.prepare(`INSERT INTO meta VALUES('sweep',?1) ON CONFLICT(k) DO UPDATE SET x=?1 WHERE CAST(x AS INTEGER)<?2 RETURNING x`).bind(String(now), now - 18e5).first(); if (!go) return;
