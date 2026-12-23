@@ -1,5 +1,5 @@
 // يخلي التطبيق يفتح من غير نت: الملفات من النسخة المحفوظة مع تحديثها، والصور من الذاكرة
-const V='taj-5',PIC='taj-pic';
+const V='taj-6',PIC='taj-pic';
 const FILES=['./','index.html','app.css','core.js','site.js','shopui.js','site.css','app.webmanifest','icons/site-192.png','config.js','fonts/alex-ar.woff2','fonts/alex-la.woff2','fonts/ruqaa.woff2','stock/','stock/stock.js','admin/','admin/admin.js','owner/'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V&&x!==PIC).map(x=>caches.delete(x)))).then(()=>clients.claim()))});

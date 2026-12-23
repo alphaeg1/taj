@@ -157,7 +157,9 @@ const shards = env => { const a = []; for (let i = 1; env['IMG' + i]; i++) a.pus
 const picReady = new Set();
 async function space(env) { const n = shards(env).length, r = (await env.DB.prepare('SELECT * FROM store').all()).results, u = await env.DB.prepare('SELECT n FROM use WHERE day=?').bind(new Date().toISOString().slice(0, 10)).first(); const used = r.reduce((a, x) => a + x.bytes, 0), cnt = r.reduce((a, x) => a + x.cnt, 0), avg = cnt > 20 ? used / cnt : 2e5; return { used, max: n * SHARD_MAX, cnt, left: Math.max(0, Math.floor((n * SHARD_MAX * .95 - used) / avg)), req: u?.n || 0, reqMax: DAY_REQ, by: r } }
 async function putImg(env, req) {
-  const b = await req.json(); okId(b.id); for (const k of ['s', 'l']) if (typeof b[k] !== 'string' || !b[k].startsWith('/9j/') || b[k].length > 7e5 || !/^[A-Za-z0-9+/=]*$/.test(b[k].slice(0, 200))) throw new E('الصورة غير صالحة');
+  let b; const Q = new URL(req.url).searchParams;
+  if (Q.has('n')) { const t = await req.text(), n = int(Q.get('n'), 1, 7e5); b = { id: Q.get('id'), s: t.slice(0, n), l: t.slice(n) } } else b = await req.json(); // النص الخام أخف على السيرفر من JSON
+  okId(b.id); for (const k of ['s', 'l']) if (typeof b[k] !== 'string' || !b[k].startsWith('/9j/') || b[k].length > 7e5 || !/^[A-Za-z0-9+/=]*$/.test(b[k].slice(0, 200))) throw new E('الصورة غير صالحة');
   const sp = await space(env); if (sp.used > sp.max * .95) throw new E('مساحة الصور امتلأت. احذف صورًا قديمة أو زوّد المساحة.', 507);
   const S = shards(env), z = b.s.length + b.l.length; let i = S.findIndex((_, k) => (sp.by.find(x => x.n === k + 1)?.bytes || 0) + z < SHARD_MAX); if (i < 0) throw new E('مساحة الصور امتلأت', 507);
   if (!picReady.has(i)) { await S[i].prepare('CREATE TABLE IF NOT EXISTS pics(id TEXT PRIMARY KEY, z INTEGER, s TEXT, l TEXT)').run(); picReady.add(i) }

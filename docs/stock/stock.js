@@ -1,10 +1,10 @@
 // تطبيق المخزن: صوّر، اكتب السعر والعدد، واحفظ
 let tab='add',cur=null,bulk=[],mq='',mf='all',sp=null,last=ls.get('last-add',{c:0,p:'',q:1});
-const T={add:'إضافة',list:'القطع',space:'المساحة'};
+const T={add:'إضافة',list:'القطع'};
 async function app(){if(D.me.role==='cashier'){await leave();return loginView('الحساب ده للكاشير بس. ادخل بحساب مخزن.')}D.net=top1;D.upd=()=>{if(tab==='list'&&$('#sheet').hidden&&document.activeElement?.id!=='mq')list();top1()};draw();tick();spc()}
 const top1=()=>{if(D.me)$('#top').innerHTML=`<b class="lg">تاج</b><span>المخزن</span><span class="sp1"></span>${netHtml()}<button data-a="out">خروج</button>`};
-async function spc(){try{sp=await call('space');const r=sp.used/sp.max;$('#al').innerHTML=r>=.7?`<div class="alert ${r>=.85?'red':''}">مساحة الصور ${Math.round(r*100)}%. ${r>=.95?'رفع الصور متوقف لحد ما تزود المساحة أو تحذف قديم.':`فاضل حوالي ${num(sp.left)} صورة.`}</div>`:'';if(tab==='space')space()}catch{}}
-function draw(){top1();$('#v').className='pos';$('#v').innerHTML=`<div class="tabs scroll">${Object.entries(T).map(([k,t])=>`<button data-a="tab" data-i="${k}" aria-pressed="${tab===k}">${t}</button>`).join('')}</div><div id="pv"></div>`;({add,list,space})[tab]()}
+async function spc(){try{sp=await call('space');const r=sp.used/sp.max;$('#al').innerHTML=r>=.7?`<div class="alert ${r>=.85?'red':''}">مساحة الصور ${Math.round(r*100)}%. ${r>=.95?'رفع الصور متوقف لحد ما تزود المساحة أو تحذف قديم.':`فاضل حوالي ${num(sp.left)} صورة.`}</div>`:'';}catch{}}
+function draw(){top1();$('#v').className='pos';$('#v').innerHTML=`<div class="tabs scroll">${Object.entries(T).map(([k,t])=>`<button data-a="tab" data-i="${k}" aria-pressed="${tab===k}">${t}</button>`).join('')}</div><div id="pv"></div>`;({add,list})[tab]()}
 const sel=(n,c)=>`<select name="${n}">${CATS.map((x,i)=>`<option value="${i}" ${i===+c?'selected':''}>${x}</option>`).join('')}</select>`;
 function add(){if(bulk.length)return bulkV();$('#pv').innerHTML=`<div class="wrap">${cur?`<div class="big-art"><img src="data:image/jpeg;base64,${cur.l}" alt="صورة القطعة"></div>`:''}
 <label class="drop ${cur?'sm':''}"><input type="file" id="cam" accept="image/*" capture="environment"><b>${cur?'صوّر تاني':'صوّر القطعة'}</b>${cur?'':'<span>الكاميرا هتفتح على طول</span>'}</label>
@@ -24,6 +24,5 @@ let edp=null;function edit(i){const p=prod(i);if(!p)return;edp=null;sheet(`<h2>$
  $('#ep').onchange=async e=>{try{edp=await shrink(e.target.files[0]);$('#ea').innerHTML=`<img src="data:image/jpeg;base64,${edp.l}" alt="">`}catch{toast('الصورة ما فتحتش')}}}
 F.edit=async d=>{const p=prod(d.id),q=/^\s*-/.test(d.q)?-int(d.q):int(d.q),f={},pr=int(d.p);if(pr<1)throw Error('اكتب سعر البيع');if(d.n.trim()!==p.n)f.n=d.n.trim();if(+d.c!==p.c)f.c=+d.c;if(pr!==p.p)f.p=pr;if(int(d.cost)!==p.cost)f.cost=int(d.cost);if(+d.ok!==p.ok)f.ok=+d.ok;const dq=q-qty(p);
  if(Object.keys(f).length||edp)await push({k:'prod',pid:p.id,f},edp||undefined);if(dq)await push({k:'adj',pid:p.id,dq,why:'تعديل من تطبيق المخزن'});shut();list();toast('اتحفظ')};
-function space(){$('#pv').innerHTML=`<div class="wrap">${sp?`<div class="drw"><span>فاضل مكان لحوالي</span><strong>${num(sp.left)} صورة</strong><small>مستخدم ${(sp.used/1e9).toFixed(2)} من ${(sp.max/1e9).toFixed(1)} جيجا، فيهم ${num(sp.cnt)} صورة</small><div class="tr" style="margin-top:14px"><i style="width:${Math.min(100,sp.used/sp.max*100)}%"></i></div></div><h2>ضغط الموقع النهاردة</h2><p class="sum"><span>${num(sp.req)} من ${num(sp.reqMax)} طلب</span><b>${Math.round(sp.req/sp.reqMax*100)}%</b></p><p class="cnt">لو وصل 100% الموقع يقف لحد نص الليل تقريبًا، والكاشير يكمّل بيع من غير نت.</p>`:'<p class="mt">افتح النت عشان تشوف المساحة.</p>'}<h2>عمليات منتظرة الرفع</h2><p>${D.q.length?`${num(D.q.length)} عملية. سيب التطبيق مفتوح لحد ما تخلص.`:'كله اترفع.'}</p></div>`}
-Object.assign(A,{tab:i=>{tab=i;draw();if(i==='space')spc()},out:leave,mf:i=>{mf=i;list()},ed:edit,nob:(i,b)=>sure(b,()=>{bulk=[];add()}),del:(i,b)=>sure(b,async()=>{await push({k:'prod',pid:i,f:{del:1}});shut();list()})});
+Object.assign(A,{tab:i=>{tab=i;draw()},out:leave,mf:i=>{mf=i;list()},ed:edit,nob:(i,b)=>sure(b,()=>{bulk=[];add()}),del:(i,b)=>sure(b,async()=>{await push({k:'prod',pid:i,f:{del:1}});shut();list()})});
 run(app);

@@ -3,6 +3,7 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-01-01",
   "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
   "assets": { "directory": "./docs", "binding": "ASSETS", "run_worker_first": ["/api/*", "/i/*"] },
   // قاعدة للبيانات، وأربع قواعد للصور. لإضافة مساحة: زوّد IMG5 ثم IMG6 وهكذا.
   "d1_databases": [
