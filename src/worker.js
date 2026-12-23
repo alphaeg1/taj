@@ -37,10 +37,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS rl(k TEXT PRIMARY KEY, n INTEGER, exp INTEGER)`,
   `CREATE TABLE IF NOT EXISTS use(day TEXT PRIMARY KEY, n INTEGER)`,
 ];
-let ready;
-const init = env => ready ||= (async () => {
-  try { await env.DB.prepare('SELECT 1 FROM use LIMIT 1').all() } catch { await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))) }
-})().catch(e => { ready = null; throw e });
+const build = env => env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))); // الجداول بتتعمل أول مرة بس
 
 // عدّاد الطلبات اليومي: بيتجمّع في الذاكرة ويتكتب كل 25 طلب
 let hits = 0;
@@ -203,9 +200,20 @@ async function api(req, env, url) {
   if (p === 'users') { if (post) { const b = await req.json(), x = okUser(b.u); if (b.off) { if (x === u.u) throw new E('لا يمكن إيقاف حسابك'); await db.batch([db.prepare('UPDATE users SET ok=0 WHERE u=?').bind(x), db.prepare('DELETE FROM sess WHERE u=?').bind(x)]) } else { if (!['cashier', 'stock', 'owner'].includes(b.role)) throw new E('اختر نوع الحساب'); if (x === u.u && b.role !== 'owner') throw new E('لا يمكن تغيير نوع حسابك'); await (await putUser(env, b, b.role)).run(); if (x !== u.u) await db.prepare('DELETE FROM sess WHERE u=?').bind(x).run() } } return (await db.prepare('SELECT u,name,role FROM users WHERE ok=1').all()).results }
   throw new E('غير موجود', 404);
 }
+// لو قاعدة البيانات اتهزت لحظة، بنعيد المحاولة. آمن لأن كل بيع وطلب ليه رقم ومش بيتسجل مرتين
 export default { async fetch(req, env, ctx) {
-  const url = new URL(req.url);
+  const url = new URL(req.url), p = url.pathname;
   if (req.method === 'OPTIONS') return new Response(null, { headers: { ...H, 'access-control-max-age': '86400' } });
-  try { await init(env); count(env, ctx); if (url.pathname.startsWith('/i/')) return await getImg(env, url.pathname); if (url.pathname.startsWith('/api/')) return json(await api(req, env, url)); return env.ASSETS.fetch(req) }
-  catch (e) { if (e instanceof E) return json({ err: e.message }, e.s); console.error('خطأ: ' + (e.message || e)); return json({ code: String(e.message || e).slice(0, 160), err: /daily row|limit/i.test(e.message) ? 'وصلنا للحد اليومي المجاني. يرجع يشتغل بعد نص الليل.' : 'حصل عطل في السيرفر. جرّب بعد لحظات.' }, 503) }
+  const isApi = p.startsWith('/api/'), isImg = p.startsWith('/i/'); if (!isApi && !isImg) return env.ASSETS.fetch(req);
+  let body; if (req.method === 'POST') body = await req.text();
+  for (let n = 0; ; n++) try {
+    if (isImg) { const r = await getImg(env, p); count(env, ctx); return r }
+    const r = json(await api(new Request(req.url, { method: req.method, headers: req.headers, body }), env, url)); count(env, ctx); return r;
+  } catch (e) {
+    if (e instanceof E) return json({ err: e.message }, e.s);
+    const m = String(e?.message || e) + ' ' + String(e?.cause?.message || ''); console.error('خطأ: ' + p + ' ' + m);
+    if (/daily|free tier/i.test(m)) return json({ err: 'وصلنا للحد اليومي المجاني. يرجع يشتغل بعد نص الليل.', code: m.slice(0, 160) }, 503);
+    if (n < 3) { if (/no such table/i.test(m)) await build(env).catch(() => {}); else await new Promise(r => setTimeout(r, 120 * 3 ** n)); continue }
+    return json({ err: 'السيرفر مشغول لحظة. هيحاول تاني لوحده.', code: m.slice(0, 160) }, 503);
+  }
 } };
