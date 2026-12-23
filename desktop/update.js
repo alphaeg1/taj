@@ -1,7 +1,7 @@
 // تحديث البرنامج لوحده: بينزّل ملفات الواجهة من سيرفر المحل، يتأكد إن كل ملف وصل سليم، وبعدها يستخدمها.
 // لو نسخة جديدة ما فتحتش مرتين، يرجع للنسخة اللي قبلها لوحده.
 const path = require('path'), fs = require('fs'), { createHash } = require('crypto');
-const BASE = process.env.TAJ_UPD || 'https://taj.mohamedalphaeg.workers.dev', SHELL = 3, BUILT = path.join(__dirname, 'ui');
+const BASE = process.env.TAJ_UPD || 'https://taj.mohamedalphaeg.workers.dev', SHELL = 4, BUILT = path.join(__dirname, 'ui');
 module.exports = ({ app, net }) => {
   const root = () => path.join(app.getPath('userData'), 'updates'), stf = () => path.join(root(), 'state.json');
   const read = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return null } };
@@ -29,5 +29,11 @@ module.exports = ({ app, net }) => {
     for (const x of fs.readdirSync(root())) if (/^\d+/.test(x) && x !== String(m.v) && x !== String(old)) fs.rmSync(path.join(root(), x), { recursive: true, force: true });
     return { ready: m.v };
   }
-  return { dir, use, watch, ok, check: () => busy ||= run().finally(() => busy = null) };
+  // تحديث ملف البرنامج نفسه: من مكان واحد ثابت بس، ولازم يطابق البصمة اللي على سيرفر المحل
+  async function setup(tell) {
+    const x = JSON.parse((await get('app.json')).toString('utf8')).setup || {}; if (!(x.shell > SHELL)) throw new Error('معاك آخر نسخة من البرنامج');
+    if (!/^https:\/\/raw\.githubusercontent\.com\/alphaeg1\/taj\/[0-9a-f]{40}\/[\w-]+\.exe$/.test(x.url) || !/^[0-9a-f]{64}$/.test(x.sha)) throw new Error('رابط التحديث غير سليم');
+    const r = await net.fetch(x.url, { cache: 'no-store' }); if (!r.ok) throw new Error('السيرفر ما ردش'); const c = []; let n = 0; for await (const b of r.body) { c.push(Buffer.from(b)); n += b.length; if (n > 2e8) throw new Error('الملف كبير'); tell(Math.min(1, n / x.size)) }
+    const b = Buffer.concat(c); if (sha(b) !== x.sha) throw new Error('الملف وصل ناقص. جرّب تاني'); fs.mkdirSync(root(), { recursive: true }); const f = path.join(root(), 'setup.exe'); fs.writeFileSync(f, b); return f }
+  return { setup, dir, use, watch, ok, check: () => busy ||= run().finally(() => busy = null) };
 };

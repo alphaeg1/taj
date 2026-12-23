@@ -22,7 +22,7 @@ const cd=p=>p.hc||p.code; // الكود الظاهر: حرف القسم ورقم
 const CLR=['Gold','Silver'],opt=x=>[x.cl,x.sz&&'مقاس '+x.sz].filter(Boolean).join('، ');
 const PAY=['كاش','فيزا','إنستاباي','اتصالات كاش'],ST=['جديد','يُجهَّز','خرج للتوصيل','تم التسليم'],stName=o=>o.st<0?'ملغي':o.st===2&&!o.ship?'جاهز للاستلام':ST[o.st];
 const ls={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem('taj-'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('taj-'+k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem('taj-'+k)}catch{}}};
-const VER=23,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
+const VER=24,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
 const DESK=window.tajDesk||null;
 const API=()=>ls.get('api')||(window.TAJ||{}).api||(/^https?:$/.test(location.protocol)&&!location.hostname.endsWith('github.io')?location.origin:'');
 const pic=(p,z='s')=>p.img?`<img src="${API()}/i/${esc(p.img)}.${z}" alt="" loading="lazy" decoding="async">`:p.blob?`<img src="${p.blob}" alt="">`:'<span class="noimg"></span>';
@@ -109,6 +109,15 @@ UPD.check=async()=>{UPD.at=Date.now();if(DESK){if(!DESK.update)return{old:1};con
 UPD.go=()=>{ls.set('upd',{v:UPD.ready,at:Date.now()});DESK?DESK.apply():location.reload()};
 UPD.auto=()=>{const l=ls.get('upd');if(UPD.ready&&!(l&&l.v===UPD.ready&&Date.now()-l.at<9e5)&&$('#sheet').hidden&&Date.now()-acted>20000&&!D.q.length&&(!D.idle||D.idle())&&D.me)UPD.go()};
 UPD.poll=()=>{if(Date.now()-UPD.at>6e5&&!document.hidden)UPD.check().catch(()=>{});UPD.auto()};
-const updH=()=>`<p class="cnt">النسخة ${verS}. البرنامج بيتحدّث لوحده وانت مش شغال عليه.</p><button class="ghost2" data-a="upd">دوّر على تحديث دلوقتي</button>`;
+// تحديث البرنامج نفسه (ملف ويندوز): بينزل من جوّه البرنامج، ويتأكد إنه وصل سليم. من نسخة 4 بيتركّب ويفتح لوحده
+UPD.shell=DESK?DESK.shell||(DESK.labels?3:DESK.update?2:1):0;UPD.ex=null;UPD.exL=async()=>{const x=(await(await fetch('../app.json',{cache:'no-store'})).json()).setup;UPD.ex=DESK&&x&&x.shell>UPD.shell?x:null;$$('.exb').forEach(e=>e.outerHTML=exH())};if(DESK)UPD.exL().catch(()=>{});
+const exH=()=>`<div class="exb">${UPD.ex?`<p style="margin:10px 0">البرنامج نفسه له تحديث، ومن غيره الملصقات مش هتطبع صح. بياناتك هتفضل زي ما هي.</p><button class="gold big" data-a="exg">نزّل تحديث البرنامج</button>`:''}</div>`;
+A.exg=async(i,b)=>{const x=UPD.ex;if(!x||UPD.busy)return;UPD.busy=1;b.disabled=true;const pr=n=>{const e=$('[data-a=exg]');if(e){e.disabled=true;e.textContent=`بينزل ${Math.floor(n*100)}%`}};pr(0);try{
+ if(DESK.setup){DESK.onSetup(pr);const r=await DESK.setup();if(!r.ok)throw Error(r.err);return}
+ const r=await fetch(x.url,{cache:'no-store'});if(!r.ok)throw Error('السيرفر ما ردش');const rd=r.body.getReader(),c=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);n+=value.length;pr(Math.min(1,n/x.size))}
+ const bl=new Blob(c,{type:'application/octet-stream'}),h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await bl.arrayBuffer()))].map(v=>v.toString(16).padStart(2,'0')).join('');if(h!==x.sha)throw Error('الملف وصل ناقص. جرّب تاني');
+ const a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download='Taj-Cashier-Setup.exe';a.click();sheet(`<h2>التحديث نزل</h2><p style="margin:10px 0">1. هيسألك تحفظه فين: اختار سطح المكتب، واحفظ.</p><p style="margin:10px 0">2. دوس مرتين على الملف <bdi>Taj-Cashier-Setup.exe</bdi>. البرنامج هيقفل ويتحدّث ويفتح تاني.</p><p style="margin:10px 0">دي آخر مرة تعمل كده. بعدها كله من الزرار.</p><button class="gold big" data-a="shut">تمام</button>`)
+ }catch(e){toast('التحديث ما نزلش: '+e.message)}finally{UPD.busy=0;$$('.exb').forEach(e=>e.outerHTML=exH())}};
+const updH=()=>`<p class="cnt">النسخة ${verS}. البرنامج بيتحدّث لوحده وانت مش شغال عليه.</p><button class="ghost2" data-a="upd">دوّر على تحديث دلوقتي</button>${DESK?exH():''}`;
 A.upd=async(i,b)=>{if(UPD.ready)return UPD.go();const t=b.textContent;b.disabled=true;b.textContent='بيدوّر…';try{const r=await UPD.check();if(r.need)toast('التحديث ده محتاج ملف تثبيت جديد.');else if(UPD.ready){toast('نزل تحديث. بيتركّب…');return setTimeout(UPD.go,900)}else toast(`معاك آخر نسخة (${verS})`)}catch{toast('ما قدرش يوصل للتحديثات. اتأكد من النت.')}finally{b.disabled=false;b.textContent=t}};
 let start;async function run(app){D.out=m=>loginView(m||'');start=app;await load();await remember();if(D.me&&ls.get('tok'))app();else loginView();addEventListener('online',tick);document.addEventListener('visibilitychange',()=>{if(document.hidden){hid=Date.now();return}busy&&hid&&Date.now()-hid>1500?wake():tick()});addEventListener('pageshow',e=>{if(e.persisted)wake()});setInterval(()=>{if(!document.hidden||DESK)tick()},10000);DESK?.ok?.();const l=ls.get('upd');if(l&&l.v===VER&&!l.t){ls.set('upd',{...l,t:1});toast(`البرنامج اتحدّث للنسخة ${verS}`)}setTimeout(UPD.poll,4000);setInterval(UPD.poll,15000);navigator.storage?.persist?.();if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)&&!DESK)navigator.serviceWorker.register(window.SW||'../sw.js').catch(()=>{})}

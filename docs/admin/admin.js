@@ -45,7 +45,7 @@ const PCSS=w=>`*{box-sizing:border-box}body{margin:0;background:#fff;color:#000;
 async function doPrint(h,o={}){const html=`<style>${PCSS(prn.w)}</style>${h}`;if(DESK){const r=await DESK.print({html:`<!DOCTYPE html><html dir="rtl"><meta charset="utf-8"><body>${html}</body></html>`,w:prn.w,printer:prn.name,silent:prn.silent,mode:prn.mode,...o});if(!r.ok)toast('الطباعة ما تمتش: '+r.err)}else{$('#print').innerHTML=html;setTimeout(()=>print(),60)}}
 function receipt(s,h){h=h||rcHtml(s);sheet(`<div class="rc">${h}</div><div class="two"><button class="gold" data-a="shut">${h===receipt.r?'تمام':'فاتورة جديدة'}</button><button data-a="prt">اطبع</button></div>`);receipt.h=h}
 const retRc=(s,last)=>{const l=rtHtml(s),h=last?l.at(-1):l.join('<hr>');receipt.r=h;receipt(s,h);return h};
-const LAB={name:'تاج عمر',btn:'gold big',alt:'ghost2',warn:'neg',setup:'https://github.com/alphaeg1/taj/releases/latest/download/Taj-Cashier-Setup.exe'};
+const LAB={name:'تاج عمر',btn:'gold big',alt:'ghost2',warn:'neg'};
 // المخزن
 function stock(){T().innerHTML=`<div class="wrap"><div class="seg" id="sg"></div><input id="wq" type="search" placeholder="ابحث في المخزن" aria-label="بحث في المخزن" value="${esc(wq)}"><div id="wl" class="list"></div></div>`;$('#wq').oninput=e=>{wq=e.target.value;stockL()};stockL()}
 function stockL(){if(!$('#wl'))return;const a=products(),L={nob:a.filter(p=>!p.bc&&p.code!=='—'),low:a.filter(p=>qty(p)>0&&qty(p)<3),out:a.filter(p=>qty(p)<=0),all:a};$('#sg').innerHTML=[...(OW?[]:[['nob','محتاجة باركود']]),['low','قربت تنفد'],['out','نفدت'],['all','الكل']].map(([k,t])=>`<button data-a="wf" data-i="${k}" aria-pressed="${wf===k}">${t} (${num(L[k].length)})</button>`).join('');

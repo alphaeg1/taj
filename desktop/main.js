@@ -27,6 +27,8 @@ app.whenReady().then(() => {
   const c = () => U.check().catch(() => {}); setTimeout(c, 5000); setInterval(c, 18e5);
 });
 ipcMain.handle('update', e => own(e) ? U.check() : {});
+ipcMain.handle('setup', async e => { if (!own(e)) return { ok: false }; try { const f = await U.setup(n => win.webContents.send('setup-p', n)); if (process.env.TAJ_UPD) return { ok: true, f };
+  await new Promise((ok, no) => { const c = require('child_process').spawn(f, ['/S'], { detached: true, stdio: 'ignore' }); c.on('error', no); c.on('spawn', () => { c.unref(); ok() }) }); setTimeout(() => app.quit(), 300); return { ok: true } } catch (x) { return { ok: false, err: x.message } } });
 ipcMain.on('apply', e => { if (own(e)) { U.use(); load() } });
 ipcMain.on('ui-ok', e => { if (own(e)) U.ok() });
 const own = e => win && e.sender === win.webContents;
@@ -90,7 +92,7 @@ async function sendRaw(printer, buf) {
   if (!(await win.webContents.getPrintersAsync()).some(p => p.name === printer)) return { ok: false, err: 'مكنة الملصقات مش موجودة. اتأكد إنها شغالة واختارها من الإعدادات.' };
   const f = path.join(os.tmpdir(), `raw-${process.pid}-${Date.now()}`); fs.writeFileSync(f + '.bin', buf); fs.writeFileSync(f + '.ps1', '\ufeff' + PS.replace(/\n/g, '\r\n'));
   try { const code = await new Promise(r => { const c = require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f + '.ps1', '-p', printer, '-f', f + '.bin'], { windowsHide: true, timeout: 40000 }); c.on('error', () => r(-1)); c.on('exit', x => r(x ?? -2)) });
-    return code === 0 ? { ok: true } : { ok: false, err: `المكنة ما استقبلتش (${code}). جرّب «طريقة 2» من إعدادات المكنة.` } } finally { fs.rmSync(f + '.bin', { force: true }); fs.rmSync(f + '.ps1', { force: true }) }
+    return code === 0 ? { ok: true } : { ok: false, err: `المكنة ما استقبلتش (${code}). جرّب «طريقة 2» من الإعدادات.` } } finally { fs.rmSync(f + '.bin', { force: true }); fs.rmSync(f + '.ps1', { force: true }) }
 }
 // ملصقات الباركود: كل ملصق صورة بدقة مضبوطة، وكل صف ملصقات صفحة بمقاسه بالظبط
 async function labels(o) {

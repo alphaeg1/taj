@@ -1,19 +1,25 @@
 {
-"v": 23,
+"v": 24,
 "shell": 2,
+"setup": {
+"shell": 4,
+"url": "https://raw.githubusercontent.com/alphaeg1/taj/6d3ca509ac5a867f56476c190a90a72f261fecc0/Taj-Cashier-Setup.exe",
+"sha": "8c74d2dd66985818d0b6e5bcfc47de06729fe24c7b1315945d520103a55ce037",
+"size": 97685146
+},
 "files": {
-"admin/admin.js": "7549640f0af4fc9208c81e4b96087f0f217a063fe4dc34346b9839a0bca17467",
+"admin/admin.js": "1325b7830e1a5bad1977d7f8e599c989da1769a2ba726c7064506f5ea1760e7f",
 "admin/admin.webmanifest": "5f195eff35329431d1be1104d8f19fd9b6972bc746a0b22e1f763b389a5b1e09",
 "admin/index.html": "0b061c3a4dc304b69069d0dd66c64a970abbdd2d16f03b33749ff47c248d4baf",
 "app.css": "52c1f2645abb2657de73bd44fb684187b9bdfa22fb25ea21d3fe8c174980b226",
 "config.js": "06bd1c9f298e9193cff64f8dc1a06839bf668e5cb985365845ad2857e30e0ab2",
-"core.js": "e1a4da7ae2feb78d5ccf6ef99002fbade40e8afff95304504508d63558c337e4",
+"core.js": "ec039fe224e840f47ecef90e20dafc46fa2becd067919c7e68e666e8d8f0b446",
 "fonts/alex-ar.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
 "fonts/alex-la.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
 "fonts/ruqaa.woff2": "a2d18c431048642fd695211a9466364a3d7287942d701b4f21bce8969ed491ac",
 "icons/desk-180.png": "e72a64483c4c699e67a3c7764309e2658f6caf7e01ca3b351c405365613da0b4",
 "icons/desk-192.png": "d28d8f784ca004482f8e0cc63fcbef3eaf3c049de5fcab3b9c2a89e7c1582e04",
 "icons/desk-512.png": "1061b603b32e4bde28f1ec36161d6050956feb39ff1a416860207a469ebf2c64",
-"label.js": "2eba84282132dba6cf6f6cacb156756743a4a3a2a67027356ed3c2c83c798265"
+"label.js": "fac70e355698e5ed9f7cb4a7eb3f102d233453b256ce10733316db90a6c3d6da"
 }
 }
