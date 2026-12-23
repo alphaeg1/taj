@@ -41,8 +41,8 @@ const D={v:0,p:new Map,o:new Map,s:new Map,e:new Map,cfg:{},q:[],on:navigator.on
 let pend=new Map;
 const lkey=x=>[x.id,x.p,x.cl||'',x.sz||''].join('|'),sumL=l=>l.reduce((a,x)=>a+x.p*x.q,0);
 // مرتجع جزء من فاتورة: نفس حساب السيرفر بالظبط
-function applyRet(s,r,ts){const it=s.it.map(x=>({...x})),back=[];for(const y of r){const x=it.find(x=>lkey(x)===lkey(y));if(!x||x.q<y.q)return s;x.q-=y.q;back.push({...x,q:y.q})}const left=it.filter(x=>x.q>0);if(!left.length)return applyVoid(s,ts);const G=sumL(s.it),a=G?Math.round(sumL(back)*s.t/G):0,t=s.t-a;return{...s,it:left,t,d:sumL(left)-t,rt:[...(s.rt||[]),{ts,a,it:back}]}}
-const applyVoid=(s,ts)=>s.void?s:{...s,void:1,rt:[...(s.rt||[]),{ts,a:s.t,all:1}]};
+function applyRet(s,r,ts){const it=s.it.map(x=>({...x})),back=[];for(const y of r){const x=it.find(x=>lkey(x)===lkey(y));if(!x||x.q<y.q)return s;x.q-=y.q;back.push({...x,q:y.q})}const left=it.filter(x=>x.q>0);if(!left.length)return applyVoid(s,ts);const G=sumL(s.it),a=G?Math.round(sumL(back)*s.t/G):0,t=s.t-a;return{...s,it:left,t,d:sumL(left)-t,rt:[...(s.rt||[]),{ts,a,it:back,u:D.me?.name}]}}
+const applyVoid=(s,ts)=>s.void?s:{...s,void:1,rt:[...(s.rt||[]),{ts,a:s.t,all:1,u:D.me?.name}]};
 function calc(){pend=new Map;const S=new Map,cur=i=>S.get(i)||D.s.get(i)||D.q.find(x=>x.o.id===i)?.o;const a=(i,n)=>pend.set(i,(pend.get(i)||0)+n);for(const{o}of D.q){if(o.k==='sale')o.it.forEach(x=>a(x.id,-x.q));if(o.k==='adj')a(o.pid,o.dq);if(o.k==='void')cur(o.sale)?.it.forEach(x=>a(x.id,x.q));if(o.k==='ret'){const s=cur(o.sale);if(s){S.set(o.sale,applyRet(s,o.r,o.ts));o.r.forEach(x=>a(x.id,x.q))}}if(o.k==='ost'&&o.st===-1)D.o.get(o.oid)?.it.forEach(x=>a(x.id,x.q))}}
 const qty=p=>p.q+(pend.get(p.id)||0);
 const products=()=>{const m=new Map(D.p);for(const{o,blob}of D.q)if(o.k==='prod'){const b=m.get(o.pid)||{id:o.pid,code:'—',n:'',c:0,p:0,cost:0,q:0,img:'',ok:1,del:0,v:9e15,bc:'',hc:''};m.set(o.pid,{...b,...o.f,...(blob?{img:'',blob}:{})})}for(const{o}of D.q)if(o.k==='codes'&&m.has(o.pid))m.set(o.pid,{...m.get(o.pid),bc:o.bc,hc:o.hc});return[...m.values()].filter(p=>!p.del).sort((a,b)=>b.v-a.v||b.code-a.code)};

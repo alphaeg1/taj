@@ -142,7 +142,7 @@ async function op(env, u, o) {
     if (!Array.isArray(o.it) || !o.it.length || o.it.length > 40) throw new E('الفاتورة فارغة أو أكبر من 40 صنفًا');
     st = await saleStmts(db, { id, no: str(o.no, 20), ts: tsOk(o.ts), it: o.it.map(x => ({ id: okId(x.id), p: int(x.p), q: int(x.q, 1, 999) })), d: int(o.d || 0), pay: int(o.pay, 0, 3), ph: str(o.ph, 11) }, u, 0, true) }
   else if (o.k === 'void') { need(u, 'owner', 'cashier'); const s = await P('SELECT * FROM sales WHERE id=?', okId(o.sale)).first(); if (!s) throw new E('الفاتورة غير موجودة'); inTime(o, s); const it = JSON.parse(s.it), g = it.reduce((a, x) => a + x.p * x.q, 0);
-    st = [P('INSERT INTO guard VALUES((SELECT CASE void WHEN 0 THEN 1 END FROM sales WHERE id=?))', s.id), P('DELETE FROM guard'), bump(db), P(`UPDATE sales SET void=1,rt=json_insert(coalesce(rt,'[]'),'$[#]',json(?)),v=${V} WHERE id=?`, JSON.stringify({ ts: tsOk(o.ts), a: s.t, all: 1 }), s.id), ...it.map(x => P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, x.q, x.id)), ...tally(db, s.day, it, s.t, s.cost, g, -1)] }
+    st = [P('INSERT INTO guard VALUES((SELECT CASE void WHEN 0 THEN 1 END FROM sales WHERE id=?))', s.id), P('DELETE FROM guard'), bump(db), P(`UPDATE sales SET void=1,rt=json_insert(coalesce(rt,'[]'),'$[#]',json(?)),v=${V} WHERE id=?`, JSON.stringify({ ts: tsOk(o.ts), a: s.t, all: 1, u: u.name }), s.id), ...it.map(x => P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, x.q, x.id)), ...tally(db, s.day, it, s.t, s.cost, g, -1)] }
   else if (o.k === 'ret') { need(u, 'owner', 'cashier'); // مرتجع جزء من الفاتورة. الخصم بيتوزع بنسبة القطع، زي applyRet في core.js
     const s = await P('SELECT * FROM sales WHERE id=?', okId(o.sale)).first(); if (!s) throw new E('الفاتورة غير موجودة'); if (s.void) throw new E('الفاتورة دي مرتجعة بالكامل'); inTime(o, s); if (!Array.isArray(o.r) || !o.r.length || o.r.length > 40) throw new E('اختار القطع المرتجعة');
     const was = JSON.parse(s.it), it = was.map(x => ({ ...x })), key = x => [x.id, x.p, x.cl || '', x.sz || ''].join('|'), back = [];
@@ -151,7 +151,7 @@ async function op(env, u, o) {
     const sum = l => l.reduce((a, x) => a + x.p * x.q, 0), G = sum(was), g = sum(back), a = G ? Math.round(g * s.t / G) : 0, t = s.t - a, ids = [...new Set(back.map(x => x.id))];
     const cs = (await P(`SELECT id,cost FROM prods WHERE id IN (${ids.map(() => '?')})`, ...ids).all()).results, cost = Math.min(s.cost, back.reduce((z, x) => z + (cs.find(c => c.id === x.id)?.cost || 0) * x.q, 0));
     st = [P('INSERT INTO guard VALUES((SELECT CASE WHEN void=0 AND it=? THEN 1 END FROM sales WHERE id=?))', s.it, s.id), P('DELETE FROM guard'), bump(db),
-      P(`UPDATE sales SET it=?,t=?,d=?,cost=cost-?,rt=json_insert(coalesce(rt,'[]'),'$[#]',json(?)),v=${V} WHERE id=?`, JSON.stringify(left), t, sum(left) - t, cost, JSON.stringify({ ts: tsOk(o.ts), a, it: back }), s.id),
+      P(`UPDATE sales SET it=?,t=?,d=?,cost=cost-?,rt=json_insert(coalesce(rt,'[]'),'$[#]',json(?)),v=${V} WHERE id=?`, JSON.stringify(left), t, sum(left) - t, cost, JSON.stringify({ ts: tsOk(o.ts), a, it: back, u: u.name }), s.id),
       ...back.map(x => P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, x.q, x.id)), ...tally(db, s.day, back, a, cost, g, -1, 0)] }
   else if (o.k === 'exp') { need(u, 'owner', 'cashier'); const ts = tsOk(o.ts), a = int(o.a, 1), day = dayOf(ts);
     st = [bump(db), P(`INSERT INTO exp VALUES(?,?,?,?,?,?,${V})`, id, ts, day, str(o.t, 80), a, u.name), P('INSERT INTO daily VALUES(?,0,0,0,?) ON CONFLICT(day) DO UPDATE SET e=e+excluded.e', day, a)] }
