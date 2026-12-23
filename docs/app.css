@@ -64,3 +64,6 @@ textarea{font:inherit;width:100%}@media(min-width:900px){.pn{top:4%;bottom:auto}
 .login .lg{line-height:1.75}
 .rc .lg{display:block;line-height:1.6}
 .seg button{line-height:1.35}
+
+.ghost2{width:100%;border:1px dashed var(--g)!important;border-radius:10px;color:var(--b5);margin:10px 0;padding:8px 12px}
+.op{color:var(--b5)}label>[name=nc]{margin-top:8px}

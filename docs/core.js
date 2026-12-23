@@ -6,6 +6,10 @@ const uid=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(
 const norm=s=>String(s??'').trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const int=(s,d=0)=>{const n=parseInt(norm(s).replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:d};
 const CATS=['خواتم','سلاسل','أساور','حلقان','غوايش','خلاخيل','أطقم','أخرى'],ONE=['خاتم','سلسلة','إسورة','حلق','غويشة','خلخال','طقم','قطعة'];
+// الأقسام اللي صاحب المحل بيضيفها بتتحط بعد الأساسية، فأرقام الأقسام القديمة ما بتتغيرش
+const BASE=CATS.length,setCats=c=>{const a=c?.cats||[];CATS.splice(BASE,99,...a);ONE.splice(BASE,99,...a)};
+async function catOp(n,i){n=String(n||'').trim();if(n.length<2)throw Error('اكتب اسم القسم');const h=CATS.findIndex(x=>norm(x)===norm(n));if(h>=0&&h!==i+BASE)return i==null?h:Promise.reject(Error('القسم ده موجود'));const[r]=await call('ops',[{id:uid(),k:'cat',n,i}]);if(!r.ok)throw Error(r.err);D.cfg.cats=r.cats;setCats(D.cfg);return CATS.indexOf(n)}
+const CLR=['Gold','Silver'],opt=x=>[x.cl,x.sz&&'مقاس '+x.sz].filter(Boolean).join('، ');
 const PAY=['كاش','فيزا','إنستاباي','اتصالات كاش'],ST=['جديد','يُجهَّز','خرج للتوصيل','تم التسليم'],stName=o=>o.st<0?'ملغي':o.st===2&&!o.ship?'جاهز للاستلام':ST[o.st];
 const ls={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem('taj-'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('taj-'+k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem('taj-'+k)}catch{}}};
 const DESK=window.tajDesk||null;
@@ -27,13 +31,13 @@ const D={v:0,p:new Map,o:new Map,s:new Map,e:new Map,cfg:{},q:[],on:navigator.on
 let pend=new Map;
 function calc(){pend=new Map;const a=(i,n)=>pend.set(i,(pend.get(i)||0)+n);for(const{o}of D.q){if(o.k==='sale')o.it.forEach(x=>a(x.id,-x.q));if(o.k==='adj')a(o.pid,o.dq);if(o.k==='void'){const s=D.s.get(o.sale)||D.q.find(x=>x.o.id===o.sale)?.o;s?.it.forEach(x=>a(x.id,x.q))}if(o.k==='ost'&&o.st===-1)D.o.get(o.oid)?.it.forEach(x=>a(x.id,x.q))}}
 const qty=p=>p.q+(pend.get(p.id)||0);
-const products=()=>{const m=new Map(D.p);for(const{o,blob}of D.q)if(o.k==='prod'){const b=m.get(o.pid)||{id:o.pid,code:'—',n:'',c:0,p:0,cost:0,q:0,img:'',ok:1,del:0,v:9e15};m.set(o.pid,{...b,...o.f,...(blob?{img:'',blob}:{})})}return[...m.values()].filter(p=>!p.del).sort((a,b)=>b.v-a.v||b.code-a.code)};
-const prod=i=>{const p=D.p.get(i);if(p&&!D.q.some(x=>x.o.pid===i&&x.o.k==='prod'))return p;return products().find(p=>p.id===i)};
+const products=()=>{const m=new Map(D.p);for(const{o,blob}of D.q)if(o.k==='prod'){const b=m.get(o.pid)||{id:o.pid,code:'—',n:'',c:0,p:0,cost:0,q:0,img:'',ok:1,del:0,v:9e15,bc:'',hc:''};m.set(o.pid,{...b,...o.f,...(blob?{img:'',blob}:{})})}for(const{o}of D.q)if(o.k==='codes'&&m.has(o.pid))m.set(o.pid,{...m.get(o.pid),bc:o.bc,hc:o.hc});return[...m.values()].filter(p=>!p.del).sort((a,b)=>b.v-a.v||b.code-a.code)};
+const prod=i=>{const p=D.p.get(i);if(p&&!D.q.some(x=>x.o.pid===i&&(x.o.k==='prod'||x.o.k==='codes')))return p;return products().find(p=>p.id===i)};
 const sales=()=>{const v=new Set(D.q.filter(x=>x.o.k==='void').map(x=>x.o.sale)),l=[...D.s.values()];for(const{o}of D.q)if(o.k==='sale'&&!D.s.has(o.id))l.push({...o,t:o.t,u:D.me?.name,src:0,void:0,wait:1});return l.map(s=>v.has(s.id)?{...s,void:1}:s).sort((a,b)=>b.ts-a.ts)};
 const exps=()=>[...D.e.values(),...D.q.filter(x=>x.o.k==='exp'&&!D.e.has(x.o.id)).map(x=>({...x.o,wait:1}))].sort((a,b)=>b.ts-a.ts);
 const orders=()=>{const st=new Map(D.q.filter(x=>x.o.k==='ost').map(x=>[x.o.oid,x.o.st]));return[...D.o.values()].map(o=>st.has(o.id)?{...o,st:st.get(o.id)}:o).sort((a,b)=>b.ts-a.ts)};
-const find=(l,s,c=-1)=>{s=norm(s);return l.filter(p=>(c<0||p.c===c)&&(!s||String(p.code).startsWith(s)||norm(p.n).includes(s)))};
-async function load(){for(const p of await tx('p','readonly',s=>s.getAll()))D.p.set(p.id,p);const m=await kv.get('m');if(m){D.v=m.v;D.cfg=m.cfg||{};m.o.forEach(x=>D.o.set(x.id,x));m.s.forEach(x=>D.s.set(x.id,x));m.e.forEach(x=>D.e.set(x.id,x))}
+const find=(l,s,c=-1)=>{s=norm(s);return l.filter(p=>(c<0||p.c===c)&&(!s||String(p.code).startsWith(s)||norm(p.bc).startsWith(s)||norm(p.hc).startsWith(s)||norm(p.n).includes(s)))};
+async function load(){for(const p of await tx('p','readonly',s=>s.getAll()))D.p.set(p.id,p);const m=await kv.get('m');if(m){D.v=m.v;D.cfg=m.cfg||{};setCats(D.cfg);m.o.forEach(x=>D.o.set(x.id,x));m.s.forEach(x=>D.s.set(x.id,x));m.e.forEach(x=>D.e.set(x.id,x))}
  D.q=await tx('q','readonly',s=>s.getAll());for(const x of D.q)if(x.pic)x.blob='data:image/jpeg;base64,'+x.pic.s;calc()}
 async function push(o,pic){o={id:uid(),ts:Date.now(),...o};const r={o,...(pic?{pic}:{})};r.n=await tx('q','readwrite',s=>s.add(r));if(pic)r.blob='data:image/jpeg;base64,'+pic.s;D.q.push(r);calc();D.upd();tick();return o}
 const rm=async l=>{if(!l.length)return;await tx('q','readwrite',s=>{l.forEach(x=>s.delete(x.n))});D.q=D.q.filter(x=>!l.includes(x));calc()};
@@ -49,7 +53,7 @@ const tick=()=>{if(busy){if(Date.now()-since>90000)flying.forEach(c=>c.abort());
    else{for(const x of w){if(b.length===20||(x.pic&&!x.o.f.img))break;b.push(x)}}
    const r=await call('ops',b.map(x=>x.o),{ms:40000});if(!Array.isArray(r)||r.length!==b.length)throw new ApiErr('رد غير مكتمل من السيرفر',502);const bad=[];r.forEach((y,i)=>{if(y.ok)done.push(b[i]);else{bad.push(b[i]);toast((b[i].o.k==='sale'?'فاتورة '+b[i].o.no+': ':'')+y.err)}});if(bad.length){const f=(await kv.get('bad'))||[];await kv.set('bad',[...f,...bad.map((x,i)=>({o:x.o,at:Date.now()}))].slice(-50));await rm(bad)}ch=1;D.net()}
   let r;do{r=await call('sync?v='+D.v);if(r.p.length||r.o.length||r.s.length||r.e.length||r.v!==D.v||done.length)ch=1;const fresh=r.o.filter(o=>o.st===0&&!D.o.has(o.id));
-   r.p.forEach(p=>D.p.set(p.id,p));r.o.forEach(o=>D.o.set(o.id,{...o,it:JSON.parse(o.it)}));r.s.forEach(s=>D.s.set(s.id,{...s,it:JSON.parse(s.it)}));r.e.forEach(e=>D.e.set(e.id,e));D.cfg=r.cfg;D.v=r.v;
+   r.p.forEach(p=>D.p.set(p.id,p));r.o.forEach(o=>D.o.set(o.id,{...o,it:JSON.parse(o.it)}));r.s.forEach(s=>D.s.set(s.id,{...s,it:JSON.parse(s.it)}));r.e.forEach(e=>D.e.set(e.id,e));D.cfg=r.cfg;setCats(D.cfg);D.v=r.v;
    if(r.p.length)await tx('p','readwrite',s=>{r.p.forEach(p=>s.put(p))});if(fresh.length&&D.ready)D.onOrder?.(fresh)}while(r.more);
   if(ch){const old=Date.now()-3*864e5;for(const m of[D.s,D.e])for(const[k,x]of m)if(x.ts<old)m.delete(k);for(const[k,x]of D.o)if((x.st<0||x.st>2)&&x.ts<old)D.o.delete(k);
    await kv.set('m',{v:D.v,cfg:D.cfg,o:[...D.o.values()],s:[...D.s.values()],e:[...D.e.values()]})}
