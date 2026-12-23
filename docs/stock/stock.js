@@ -2,7 +2,7 @@
 let tab='add',cur=null,bulk=[],mq='',mf='all',sp=null,last=ls.get('last-add',{c:0,p:'',q:1});
 const T={add:'إضافة',list:'القطع'};
 async function app(){if(D.me.role==='cashier'){await leave();return loginView('الحساب ده للكاشير بس. ادخل بحساب مخزن.')}D.net=top1;D.upd=()=>{if(tab==='list'&&$('#sheet').hidden&&document.activeElement?.id!=='mq')list();top1()};draw();tick();spc()}
-const top1=()=>{if(D.me)$('#top').innerHTML=`<b class="lg">تاج</b><span>المخزن</span><span class="sp1"></span>${netHtml()}<button data-a="out">خروج</button>`};
+const top1=()=>{if(D.me)$('#top').innerHTML=`<b class="lg">تاج</b><span>المخزن</span><span class="sp1"></span>${netHtml()}<button data-a="me">حسابي</button>`};
 async function spc(){try{sp=await call('space');const r=sp.used/sp.max;$('#al').innerHTML=r>=.7?`<div class="alert ${r>=.85?'red':''}">مساحة الصور ${Math.round(r*100)}%. ${r>=.95?'رفع الصور متوقف لحد ما تزود المساحة أو تحذف قديم.':`فاضل حوالي ${num(sp.left)} صورة.`}</div>`:'';}catch{}}
 function draw(){top1();$('#v').className='pos';$('#v').innerHTML=`<div class="tabs scroll">${Object.entries(T).map(([k,t])=>`<button data-a="tab" data-i="${k}" aria-pressed="${tab===k}">${t}</button>`).join('')}</div><div id="pv"></div>`;({add,list})[tab]()}
 const sel=(n,c)=>`<select name="${n}">${CATS.map((x,i)=>`<option value="${i}" ${i===+c?'selected':''}>${x}</option>`).join('')}</select>`;
@@ -24,5 +24,5 @@ let edp=null;function edit(i){const p=prod(i);if(!p)return;edp=null;sheet(`<h2>$
  $('#ep').onchange=async e=>{try{edp=await shrink(e.target.files[0]);$('#ea').innerHTML=`<img src="data:image/jpeg;base64,${edp.l}" alt="">`}catch{toast('الصورة ما فتحتش')}}}
 F.edit=async d=>{const p=prod(d.id),q=/^\s*-/.test(d.q)?-int(d.q):int(d.q),f={},pr=int(d.p);if(pr<1)throw Error('اكتب سعر البيع');if(d.n.trim()!==p.n)f.n=d.n.trim();if(+d.c!==p.c)f.c=+d.c;if(pr!==p.p)f.p=pr;if(int(d.cost)!==p.cost)f.cost=int(d.cost);if(+d.ok!==p.ok)f.ok=+d.ok;const dq=q-qty(p);
  if(Object.keys(f).length||edp)await push({k:'prod',pid:p.id,f},edp||undefined);if(dq)await push({k:'adj',pid:p.id,dq,why:'تعديل من تطبيق المخزن'});shut();list();toast('اتحفظ')};
-Object.assign(A,{tab:i=>{tab=i;draw()},out:leave,mf:i=>{mf=i;list()},ed:edit,nob:(i,b)=>sure(b,()=>{bulk=[];add()}),del:(i,b)=>sure(b,async()=>{await push({k:'prod',pid:i,f:{del:1}});shut();list()})});
+Object.assign(A,{tab:i=>{tab=i;draw()},mf:i=>{mf=i;list()},ed:edit,nob:(i,b)=>sure(b,()=>{bulk=[];add()}),del:(i,b)=>sure(b,async()=>{await push({k:'prod',pid:i,f:{del:1}});shut();list()})});
 run(app);

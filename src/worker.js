@@ -53,13 +53,14 @@ async function limit(env, k, max, sec) {
 }
 async function who(req, env, ...roles) {
   const t = (req.headers.get('authorization') || '').slice(7); if (!t) throw new E('سجّل الدخول أولًا', 401);
-  const r = await env.DB.prepare('SELECT u.u,u.name,u.role FROM sess s JOIN users u ON u.u=s.u WHERE s.t=? AND s.exp>? AND u.ok=1').bind(await sha(t), Date.now()).first();
+  const r = await env.DB.prepare('SELECT u.u,u.name,u.role,s.exp FROM sess s JOIN users u ON u.u=s.u WHERE s.t=? AND s.exp>? AND u.ok=1').bind(await sha(t), Date.now()).first();
   if (!r) throw new E('انتهى الدخول. سجّل من جديد.', 401);
+  if (r.exp < Date.now() + 300 * 864e5) await env.DB.prepare('UPDATE sess SET exp=? WHERE t=?').bind(Date.now() + 365 * 864e5, await sha(t)).run(); // طول ما الجهاز بيستخدم، الدخول بيتجدد
   if (roles.length && !roles.includes(r.role)) throw new E('حسابك لا يسمح بهذه العملية', 403);
   return r;
 }
 async function session(env, u) {
-  const t = rid(32), r = await env.DB.batch([env.DB.prepare('INSERT INTO sess VALUES(?,?,?)').bind(await sha(t), u.u, Date.now() + 90 * 864e5), env.DB.prepare('DELETE FROM sess WHERE exp<?').bind(Date.now()), env.DB.prepare('UPDATE seq SET dev=dev+1 RETURNING dev')]);
+  const t = rid(32), r = await env.DB.batch([env.DB.prepare('INSERT INTO sess VALUES(?,?,?)').bind(await sha(t), u.u, Date.now() + 365 * 864e5), env.DB.prepare('DELETE FROM sess WHERE exp<?').bind(Date.now()), env.DB.prepare('UPDATE seq SET dev=dev+1 RETURNING dev')]);
   return { tok: t, me: { u: u.u, name: u.name, role: u.role }, dev: r[2].results[0].dev };
 }
 const okKey = k => { if (!/^[0-9a-f]{64}$/.test(k || '')) throw new E('كلمة السر غير صحيحة'); return k };
