@@ -28,4 +28,4 @@ let edp=null;function edit(i){const p=prod(i);if(!p)return;edp=null;sheet(`<h2>$
 F.edit=async d=>{const p=prod(d.id),q=/^\s*-/.test(d.q)?-int(d.q):int(d.q),f={},pr=int(d.p);if(pr<1)throw Error('اكتب سعر البيع');await catOf(d);if(+d.cl!==(p.cl|0))f.cl=+d.cl;if(d.n.trim()!==p.n)f.n=d.n.trim();if(+d.c!==p.c)f.c=+d.c;if(pr!==p.p)f.p=pr;if(int(d.cost)!==p.cost)f.cost=int(d.cost);if(+d.ok!==p.ok)f.ok=+d.ok;const dq=q-qty(p);
  if(Object.keys(f).length||edp)await push({k:'prod',pid:p.id,f},edp||undefined);if(dq)await push({k:'adj',pid:p.id,dq,why:'تعديل من تطبيق المخزن'});shut();list();toast('اتحفظ')};
 Object.assign(A,{tab:i=>{tab=i;draw()},mf:i=>{mf=i;list()},ed:edit,nob:(i,b)=>sure(b,()=>{bulk=[];add()}),del:(i,b)=>sure(b,async()=>{await push({k:'prod',pid:i,f:{del:1}});shut();list()})});
-run(app);
+D.idle=()=>!cur&&!bulk.length;run(app);
