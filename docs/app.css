@@ -58,3 +58,4 @@ textarea{font:inherit;width:100%}@media(min-width:900px){.pn{top:4%;bottom:auto}
 
 .chips button{border-radius:6px;background:#fff;border:1px solid var(--s2)}.chips [aria-pressed=true]{background:var(--b9);color:#fff;border-color:var(--b9)}#cartb,#bb{background:var(--b9);color:#fff}
 .ln>i,.pg i{background:#e2e0dd}.own .ln>i{background:#3c3e43}.pos .lt .ln>i,.own .lt .ln>i,.own .lt .pg i{background:#e2e0dd}.drw strong{color:#fff}.seg [aria-pressed=true]{background:var(--b9)!important;color:#fff!important}.today small{color:var(--b9)}.sp .ar{fill:#c49a4522}.pos .tabs{background:var(--b8)}
+@media(min-width:900px){.dash .shf{grid-column:1/-1}}
