@@ -1,2 +1,2 @@
-// لو الموقع شغال من GitHub Pages: اكتب رابط سيرفر Cloudflare هنا. على Cloudflare نفسه سيبه فاضي.
-window.TAJ = { api: '' };
+// رابط سيرفر Cloudflare اللي كل التطبيقات بتكلمه
+window.TAJ = { api: 'https://taj.mohamedalphaeg.workers.dev' };
