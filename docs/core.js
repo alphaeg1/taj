@@ -39,15 +39,19 @@ const kv={get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',
 // الحالة
 const D={v:0,p:new Map,o:new Map,s:new Map,e:new Map,cfg:{},q:[],on:navigator.onLine,me:ls.get('me'),dev:ls.get('dev',0),upd(){},net(){},out(){}};
 let pend=new Map;
-function calc(){pend=new Map;const a=(i,n)=>pend.set(i,(pend.get(i)||0)+n);for(const{o}of D.q){if(o.k==='sale')o.it.forEach(x=>a(x.id,-x.q));if(o.k==='adj')a(o.pid,o.dq);if(o.k==='void'){const s=D.s.get(o.sale)||D.q.find(x=>x.o.id===o.sale)?.o;s?.it.forEach(x=>a(x.id,x.q))}if(o.k==='ost'&&o.st===-1)D.o.get(o.oid)?.it.forEach(x=>a(x.id,x.q))}}
+const lkey=x=>[x.id,x.p,x.cl||'',x.sz||''].join('|'),sumL=l=>l.reduce((a,x)=>a+x.p*x.q,0);
+// مرتجع جزء من فاتورة: نفس حساب السيرفر بالظبط
+function applyRet(s,r,ts){const it=s.it.map(x=>({...x})),back=[];for(const y of r){const x=it.find(x=>lkey(x)===lkey(y));if(!x||x.q<y.q)return s;x.q-=y.q;back.push({...x,q:y.q})}const left=it.filter(x=>x.q>0);if(!left.length)return applyVoid(s,ts);const G=sumL(s.it),a=G?Math.round(sumL(back)*s.t/G):0,t=s.t-a;return{...s,it:left,t,d:sumL(left)-t,rt:[...(s.rt||[]),{ts,a,it:back}]}}
+const applyVoid=(s,ts)=>s.void?s:{...s,void:1,rt:[...(s.rt||[]),{ts,a:s.t,all:1}]};
+function calc(){pend=new Map;const S=new Map,cur=i=>S.get(i)||D.s.get(i)||D.q.find(x=>x.o.id===i)?.o;const a=(i,n)=>pend.set(i,(pend.get(i)||0)+n);for(const{o}of D.q){if(o.k==='sale')o.it.forEach(x=>a(x.id,-x.q));if(o.k==='adj')a(o.pid,o.dq);if(o.k==='void')cur(o.sale)?.it.forEach(x=>a(x.id,x.q));if(o.k==='ret'){const s=cur(o.sale);if(s){S.set(o.sale,applyRet(s,o.r,o.ts));o.r.forEach(x=>a(x.id,x.q))}}if(o.k==='ost'&&o.st===-1)D.o.get(o.oid)?.it.forEach(x=>a(x.id,x.q))}}
 const qty=p=>p.q+(pend.get(p.id)||0);
 const products=()=>{const m=new Map(D.p);for(const{o,blob}of D.q)if(o.k==='prod'){const b=m.get(o.pid)||{id:o.pid,code:'—',n:'',c:0,p:0,cost:0,q:0,img:'',ok:1,del:0,v:9e15,bc:'',hc:''};m.set(o.pid,{...b,...o.f,...(blob?{img:'',blob}:{})})}for(const{o}of D.q)if(o.k==='codes'&&m.has(o.pid))m.set(o.pid,{...m.get(o.pid),bc:o.bc,hc:o.hc});return[...m.values()].filter(p=>!p.del).sort((a,b)=>b.v-a.v||b.code-a.code)};
 const prod=i=>{const p=D.p.get(i);if(p&&!D.q.some(x=>x.o.pid===i&&(x.o.k==='prod'||x.o.k==='codes')))return p;return products().find(p=>p.id===i)};
-const sales=()=>{const v=new Set(D.q.filter(x=>x.o.k==='void').map(x=>x.o.sale)),l=[...D.s.values()];for(const{o}of D.q)if(o.k==='sale'&&!D.s.has(o.id))l.push({...o,t:o.t,u:D.me?.name,src:0,void:0,wait:1});return l.map(s=>v.has(s.id)?{...s,void:1}:s).sort((a,b)=>b.ts-a.ts)};
+const sales=()=>{const V=D.q.filter(x=>x.o.k==='void'||x.o.k==='ret').map(x=>x.o),l=[...D.s.values()];for(const{o}of D.q)if(o.k==='sale'&&!D.s.has(o.id))l.push({...o,t:o.t,u:D.me?.name,src:0,void:0,wait:1});return l.map(s=>V.reduce((s,o)=>o.sale!==s.id?s:o.k==='void'?applyVoid(s,o.ts):applyRet(s,o.r,o.ts),s)).sort((a,b)=>b.ts-a.ts)};
 const exps=()=>[...D.e.values(),...D.q.filter(x=>x.o.k==='exp'&&!D.e.has(x.o.id)).map(x=>({...x.o,wait:1}))].sort((a,b)=>b.ts-a.ts);
 const orders=()=>{const st=new Map(D.q.filter(x=>x.o.k==='ost').map(x=>[x.o.oid,x.o.st]));return[...D.o.values()].map(o=>st.has(o.id)?{...o,st:st.get(o.id)}:o).sort((a,b)=>b.ts-a.ts)};
 const find=(l,s,c=-1)=>{s=norm(s);return l.filter(p=>(c<0||p.c===c)&&(!s||(byPx(s,p.c)??(String(p.code).startsWith(s)||norm(p.bc).startsWith(s)||norm(p.hc).startsWith(s)||norm(p.n).includes(s)))))};
-async function load(){for(const p of await tx('p','readonly',s=>s.getAll()))D.p.set(p.id,p);const m=await kv.get('m');if(m){D.v=m.v;D.cfg=m.cfg||{};setCats(D.cfg);m.o.forEach(x=>D.o.set(x.id,x));m.s.forEach(x=>D.s.set(x.id,x));m.e.forEach(x=>D.e.set(x.id,x))}
+async function load(){for(const p of await tx('p','readonly',s=>s.getAll()))D.p.set(p.id,p);const m=await kv.get('m');if(m){D.v=m.v;D.ep=m.ep;D.cfg=m.cfg||{};setCats(D.cfg);m.o.forEach(x=>D.o.set(x.id,x));m.s.forEach(x=>D.s.set(x.id,x));m.e.forEach(x=>D.e.set(x.id,x))}
  D.q=await tx('q','readonly',s=>s.getAll());for(const x of D.q)if(x.pic)x.blob='data:image/jpeg;base64,'+x.pic.s;calc()}
 async function push(o,pic){o={id:uid(),ts:Date.now(),...o};const r={o,...(pic?{pic}:{})};r.n=await tx('q','readwrite',s=>s.add(r));if(pic)r.blob='data:image/jpeg;base64,'+pic.s;D.q.push(r);calc();D.upd();tick();return o}
 const rm=async l=>{if(!l.length)return;await tx('q','readwrite',s=>{l.forEach(x=>s.delete(x.n))});D.q=D.q.filter(x=>!l.includes(x));calc()};
@@ -63,14 +67,16 @@ const tick=()=>{if(busy){if(Date.now()-since>90000)flying.forEach(c=>c.abort());
    else{for(const x of w){if(b.length===20||(x.pic&&!x.o.f.img))break;b.push(x)}}
    const r=await call('ops',b.map(x=>x.o),{ms:40000});if(!Array.isArray(r)||r.length!==b.length)throw new ApiErr('رد غير مكتمل من السيرفر',502);const bad=[];r.forEach((y,i)=>{if(y.ok)done.push(b[i]);else{bad.push(b[i]);toast((b[i].o.k==='sale'?'فاتورة '+b[i].o.no+': ':'')+y.err)}});if(bad.length){const f=(await kv.get('bad'))||[];await kv.set('bad',[...f,...bad.map((x,i)=>({o:x.o,at:Date.now()}))].slice(-50));await rm(bad)}ch=1;D.net()}
   let r;do{r=await call('sync?v='+D.v);if(r.p.length||r.o.length||r.s.length||r.e.length||r.v!==D.v||done.length)ch=1;const fresh=r.o.filter(o=>o.st===0&&!D.o.has(o.id));
-   r.p.forEach(p=>D.p.set(p.id,p));r.o.forEach(o=>D.o.set(o.id,{...o,it:JSON.parse(o.it)}));r.s.forEach(s=>D.s.set(s.id,{...s,it:JSON.parse(s.it)}));r.e.forEach(e=>D.e.set(e.id,e));D.cfg=r.cfg;setCats(D.cfg);D.v=r.v;
+   // صاحب المحل صفّر الحسابات: امسح الفواتير والوردية القديمة من الجهاز ده كمان
+   if((r.ep||0)!==(D.ep||0)){D.s.clear();D.o.clear();D.e.clear();const w=ls.get('shift');if(w&&w.a<r.ep)ls.del('shift');if(D.ep!=null)ls.set('no',1000);ch=1}D.ep=r.ep||0;
+   r.p.forEach(p=>D.p.set(p.id,p));r.o.forEach(o=>D.o.set(o.id,{...o,it:JSON.parse(o.it)}));r.s.forEach(s=>D.s.set(s.id,{...s,it:JSON.parse(s.it),rt:JSON.parse(s.rt||'[]')}));r.e.forEach(e=>D.e.set(e.id,e));D.cfg=r.cfg;setCats(D.cfg);D.v=r.v;
    if(r.p.length)await tx('p','readwrite',s=>{r.p.forEach(p=>s.put(p))});if(fresh.length&&D.ready)D.onOrder?.(fresh)}while(r.more);
   if(ch){const old=Date.now()-3*864e5;for(const m of[D.s,D.e])for(const[k,x]of m)if(x.ts<old)m.delete(k);for(const[k,x]of D.o)if((x.st<0||x.st>2)&&x.ts<old)D.o.delete(k);
-   await kv.set('m',{v:D.v,cfg:D.cfg,o:[...D.o.values()],s:[...D.s.values()],e:[...D.e.values()]})}
+   await kv.set('m',{v:D.v,ep:D.ep,cfg:D.cfg,o:[...D.o.values()],s:[...D.s.values()],e:[...D.e.values()]})}
   await rm(done);D.on=true;D.ready=1;D.err=''}
  catch(e){if(e.s===401){ls.del('tok');kv.set('auth',null).catch(()=>{});D.out(e.message)}else{D.on=false;D.err=e.message||String(e)}if(!(e instanceof ApiErr))console.error(e)}
  finally{busy=null;D.net();if(ch||t0!==D.on)D.upd();if(again){again=0;if(D.on)tick()}}})()};
-async function enter(r){const same=ls.get('last')===r.me.u;if(!same){await tx('p','readwrite',s=>{s.clear()});await tx('kv','readwrite',s=>{s.clear()});D.p.clear();D.o.clear();D.s.clear();D.e.clear();D.v=0}ls.set('last',r.me.u);ls.set('tok',r.tok);ls.set('me',r.me);if(!same||!ls.get('dev'))ls.set('dev',r.dev);D.me=r.me;D.dev=ls.get('dev');D.ready=0;await kv.set('auth',{tok:r.tok,me:r.me,dev:D.dev}).catch(()=>{})}
+async function enter(r){const same=ls.get('last')===r.me.u;if(!same){await tx('p','readwrite',s=>{s.clear()});await tx('kv','readwrite',s=>{s.clear()});D.p.clear();D.o.clear();D.s.clear();D.e.clear();D.v=0;D.ep=undefined}ls.set('last',r.me.u);ls.set('tok',r.tok);ls.set('me',r.me);if(!same||!ls.get('dev'))ls.set('dev',r.dev);D.me=r.me;D.dev=ls.get('dev');D.ready=0;await kv.set('auth',{tok:r.tok,me:r.me,dev:D.dev}).catch(()=>{})}
 async function leave(){if(D.q.length)return toast(`فيه ${D.q.length} عملية لم تُرفع بعد. وصّل النت الأول ثم اخرج.`);call('logout',{}).catch(()=>{});ls.del('tok');ls.del('me');await kv.set('auth',null).catch(()=>{});D.me=null;shut();D.out()}
 // الدخول مرة واحدة: محفوظ في مكانين على الجهاز، ولو واحد اتمسح يرجع من التاني
 async function remember(){if(ls.get('tok')&&ls.get('me')){D.me=ls.get('me');kv.set('auth',{tok:ls.get('tok'),me:D.me,dev:ls.get('dev')}).catch(()=>{});return}const a=await kv.get('auth').catch(()=>null);if(a?.tok){ls.set('tok',a.tok);ls.set('me',a.me);ls.set('dev',a.dev);ls.set('last',a.me.u);D.me=a.me;D.dev=a.dev}}
