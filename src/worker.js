@@ -126,7 +126,7 @@ async function op(env, u, o) {
   const db = env.DB, id = okId(o.id), P = (s, ...a) => db.prepare(s).bind(...a); let st, res = {};
   if (o.k === 'sale') { need(u, 'owner', 'cashier');
     if (!Array.isArray(o.it) || !o.it.length || o.it.length > 40) throw new E('الفاتورة فارغة أو أكبر من 40 صنفًا');
-    st = await saleStmts(db, { id, no: str(o.no, 20), ts: tsOk(o.ts), it: o.it.map(x => ({ id: okId(x.id), p: int(x.p), q: int(x.q, 1, 999) })), d: int(o.d || 0), pay: int(o.pay, 0, 2), ph: str(o.ph, 11) }, u, 0, true) }
+    st = await saleStmts(db, { id, no: str(o.no, 20), ts: tsOk(o.ts), it: o.it.map(x => ({ id: okId(x.id), p: int(x.p), q: int(x.q, 1, 999) })), d: int(o.d || 0), pay: int(o.pay, 0, 3), ph: str(o.ph, 11) }, u, 0, true) }
   else if (o.k === 'void') { need(u, 'owner', 'cashier'); const s = await P('SELECT * FROM sales WHERE id=?', okId(o.sale)).first(); if (!s) throw new E('الفاتورة غير موجودة'); const it = JSON.parse(s.it), g = it.reduce((a, x) => a + x.p * x.q, 0);
     st = [P('INSERT INTO guard VALUES((SELECT CASE void WHEN 0 THEN 1 END FROM sales WHERE id=?))', s.id), P('DELETE FROM guard'), bump(db), P(`UPDATE sales SET void=1,v=${V} WHERE id=?`, s.id), ...it.map(x => P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, x.q, x.id)), ...tally(db, s.day, it, s.t, s.cost, g, -1)] }
   else if (o.k === 'exp') { need(u, 'owner', 'cashier'); const ts = tsOk(o.ts), a = int(o.a, 1), day = dayOf(ts);
@@ -139,7 +139,7 @@ async function op(env, u, o) {
   else if (o.k === 'ost') { need(u, 'owner', 'cashier'); const r = await P('SELECT * FROM orders WHERE id=?', okId(o.oid)).first(); if (!r) throw new E('الطلب غير موجود'); const to = int(o.st, -1, 3), it = JSON.parse(r.it);
     if (r.st < 0 || r.st > 2 || (to !== -1 && to !== r.st + 1)) throw new E('حالة الطلب اتغيّرت من جهاز آخر');
     st = [P('INSERT INTO guard VALUES((SELECT CASE st WHEN ? THEN 1 END FROM orders WHERE id=?))', r.st, r.id), P('DELETE FROM guard')];
-    if (to === 3) st.push(...await saleStmts(db, { id: 'w-' + r.id, no: 'W-' + r.no, ts: tsOk(o.ts), it, d: 0, pay: int(o.pay || 0, 0, 2), ph: r.ph }, u, 1, false)); else st.push(bump(db));
+    if (to === 3) st.push(...await saleStmts(db, { id: 'w-' + r.id, no: 'W-' + r.no, ts: tsOk(o.ts), it, d: 0, pay: int(o.pay || 0, 0, 3), ph: r.ph }, u, 1, false)); else st.push(bump(db));
     if (to === -1) st.push(...it.map(x => P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, x.q, x.id)));
     st.push(P(`UPDATE orders SET st=?,v=${V} WHERE id=?`, to, r.id)) }
   else if (o.k === 'shift') { need(u, 'owner', 'cashier'); st = [P('INSERT INTO shifts VALUES(?,?,?,?,?)', id, tsOk(o.a), tsOk(o.b), JSON.stringify(o.x || {}).slice(0, 2000), u.name)] }
