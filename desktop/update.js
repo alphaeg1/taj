@@ -1,7 +1,7 @@
 // تحديث البرنامج لوحده: بينزّل ملفات الواجهة من سيرفر المحل، يتأكد إن كل ملف وصل سليم، وبعدها يستخدمها.
 // لو نسخة جديدة ما فتحتش مرتين، يرجع للنسخة اللي قبلها لوحده.
 const path = require('path'), fs = require('fs'), { createHash } = require('crypto');
-const BASE = process.env.TAJ_UPD || 'https://taj.mohamedalphaeg.workers.dev', SHELL = 2, BUILT = path.join(__dirname, 'ui');
+const BASE = process.env.TAJ_UPD || 'https://taj.mohamedalphaeg.workers.dev', SHELL = 3, BUILT = path.join(__dirname, 'ui');
 module.exports = ({ app, net }) => {
   const root = () => path.join(app.getPath('userData'), 'updates'), stf = () => path.join(root(), 'state.json');
   const read = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')) } catch { return null } };

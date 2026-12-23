@@ -22,7 +22,7 @@ const cd=p=>p.hc||p.code; // الكود الظاهر: حرف القسم ورقم
 const CLR=['Gold','Silver'],opt=x=>[x.cl,x.sz&&'مقاس '+x.sz].filter(Boolean).join('، ');
 const PAY=['كاش','فيزا','إنستاباي','اتصالات كاش'],ST=['جديد','يُجهَّز','خرج للتوصيل','تم التسليم'],stName=o=>o.st<0?'ملغي':o.st===2&&!o.ship?'جاهز للاستلام':ST[o.st];
 const ls={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem('taj-'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('taj-'+k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem('taj-'+k)}catch{}}};
-const VER=20,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
+const VER=21,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
 const DESK=window.tajDesk||null;
 const API=()=>ls.get('api')||(window.TAJ||{}).api||(/^https?:$/.test(location.protocol)&&!location.hostname.endsWith('github.io')?location.origin:'');
 const pic=(p,z='s')=>p.img?`<img src="${API()}/i/${esc(p.img)}.${z}" alt="" loading="lazy" decoding="async">`:p.blob?`<img src="${p.blob}" alt="">`:'<span class="noimg"></span>';
@@ -37,6 +37,8 @@ const late=(p,ms)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('الت
 const tx1=async(s,m,f)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction(s,m),r=f(t.objectStore(s));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error||Error('التخزين فشل'))})};
 const tx=async(s,m,f)=>{try{return await late(tx1(s,m,f),9000)}catch(e){if(e?.name==='QuotaExceededError')throw e;dbp=null;return late(tx1(s,m,f),9000)}};
 const kv={get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>{s.put(v,k)})};
+// غامق وفاتح: اختيار كل جهاز لوحده
+const HT=document.documentElement,modeI=()=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HT.dataset.m==='dark'?'M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0-9M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M19 5l-1.400 1.400M6.400 17.600L5 19':'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z'}"/></svg>`,modeT=()=>HT.dataset.m==='dark'?'الوضع الفاتح':'الوضع الغامق',modeB=()=>`<button class="md" data-a="mode" aria-label="${modeT()}" title="${modeT()}">${modeI()}</button>`,modeC=()=>{const c=document.querySelector('meta[name=theme-color]');if(c&&!/^#23/.test(c.content))c.content=HT.dataset.m==='dark'?'#1f2023':'#eeedeb'};
 // الحالة
 const D={v:0,p:new Map,o:new Map,s:new Map,e:new Map,cfg:{},q:[],on:navigator.onLine,me:ls.get('me'),dev:ls.get('dev',0),upd(){},net(){},out(){}};
 let pend=new Map;
@@ -100,6 +102,7 @@ let setup=false;async function loginView(msg=''){const v=$('#v');v.className='';
  v.innerHTML=`<div class="login"><form data-f="login"><b class="lg">تاج</b>${setup?'<p>أول تشغيل: اعمل الحساب الرئيسي. احفظ كلمة السر كويس.</p>':''}${need||DESK?`<label>رابط السيرفر<input name="api" type="url" dir="ltr" placeholder="https://taj.xxxx.workers.dev" value="${esc(API())}" ${need?'required':''}></label>`:''}${setup?'<label>اسمك<input name="name" required></label>':''}<label>اسم المستخدم<input name="u" dir="ltr" autocapitalize="none" autocomplete="username" required placeholder="بالإنجليزي"></label><label>كلمة السر<input name="pw" type="password" dir="ltr" autocomplete="${setup?'new-password':'current-password'}" minlength="${setup?8:1}" required></label><p class="err" role="alert">${esc(msg)}</p><button class="gold big">${setup?'أنشئ الحساب الرئيسي':'دخول'}</button></form></div>`}
 F.login=async d=>{if(d.api){const a=new URL(d.api);if(a.protocol!=='https:'&&a.hostname!=='localhost')throw Error('الرابط لازم يبدأ بـ https');const ch=a.origin!==API();ls.set('api',a.origin);if(ch){const s=(await call('state',undefined,{pub:1})).setup;if(s!==setup)return loginView()}}
  const key=await derive(d.u,d.pw),r=await call(setup?'setup':'login',{u:d.u,name:d.name,key},{pub:1});if(D.q.length&&ls.get('last')!==r.me.u)throw Error(`فيه ${D.q.length} عملية لم تُرفع من حساب ${ls.get('last')}. ادخل بيه الأول.`);await enter(r);await start()};
+A.mode=()=>{HT.dataset.m=HT.dataset.m==='dark'?'light':'dark';ls.set('mode-'+HT.dataset.app,HT.dataset.m);$$('[data-a=mode]').forEach(b=>{b.innerHTML=modeI();b.title=modeT();b.setAttribute('aria-label',modeT())});modeC()};modeC();
 // التحديث: البرنامج والتطبيقات بيدوّروا لوحدهم، ويتحدّثوا وهم فاضيين. البيانات والدخول ما بيتأثروش
 const UPD={ready:0,at:0};let acted=Date.now();for(const e of['pointerdown','keydown','input'])document.addEventListener(e,()=>acted=Date.now(),true);
 UPD.check=async()=>{UPD.at=Date.now();if(DESK){if(!DESK.update)return{old:1};const r=await DESK.update();UPD.ready=r.ready;return r}const r=await fetch(`../app.json?t=${Date.now()}`,{cache:'no-store'});if(!r.ok)throw Error('مفيش رد');const v=(await r.json()).v;UPD.ready=v>VER?v:0;return{ready:UPD.ready}};
