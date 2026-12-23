@@ -5,10 +5,20 @@ const num=n=>Math.round(n||0).toLocaleString('en-US'),egp=n=>num(n)+' ج';
 const uid=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const norm=s=>String(s??'').trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const int=(s,d=0)=>{const n=parseInt(norm(s).replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:d};
-const CATS=['خواتم','سلاسل','أساور','حلقان','غوايش','خلاخيل','أطقم','أخرى'],ONE=['خاتم','سلسلة','إسورة','حلق','غويشة','خلخال','طقم','قطعة'];
+// كل قسم: الاسم، اسم القطعة الواحدة، الحرف. المكان في القايمة هو رقم القسم على السيرفر، فممنوع يتغير. ترتيب العرض في SHOW
+const CT=[['خواتم','خاتم','R'],['سلاسل','سلسلة','C'],['أساور','إسورة','A'],['حلقات','حلق','E'],['غوايش','غويشة','BC'],['خلاخيل','خلخال','ANK'],['أطقم','طقم','T'],['أخرى','قطعة',''],['كوليهات','كوليه','K'],['هاندتشن','هاندتشن','H'],['ساعات حريمي','ساعة حريمي','W'],['غوايش استلس','غويشة استلس','B'],['انسيالات','انسيال','N'],['دبل','دبلة','D'],['تونزات','تونز','T'],['محابس','محبس','M'],['انسيالات رجالي','انسيال رجالي','NM'],['ساعات رجالي','ساعة رجالي','WM'],['دبلة ومحبس','دبلة ومحبس','DM'],['مشربية','مشربية','S'],['دبلة فضة','دبلة فضة','DF'],['خاتم فضة رجالي','خاتم فضة رجالي','RFM'],['سلسلة فضة','سلسلة فضة','CF'],['خاتم فضة حريمي','خاتم فضة حريمي','RF']];
+const CATS=CT.map(x=>x[0]),ONE=CT.map(x=>x[1]),PX=i=>CT[i]?.[2]||'',OTHER=7,SHOW=[0,4,1,6,8,9,10,11,2,12,5,3,13,14,15,16,17,18,19,20,21,22,23];
+const SIZED=new Set([0,13,15,18,20,21,23]),SILV=new Set([20,21,22,23]),clOf=(c,cl)=>cl||(SILV.has(c)?2:0);
+// الأقسام بترتيب العرض. «أخرى» القديمة بتظهر بس لو فيها قطع
+const ords=has=>[...SHOW,...CATS.map((_,i)=>i).filter(i=>i>=BASE),...(has?.(OTHER)?[OTHER]:[])],catL=i=>CATS[i]+(PX(i)?' '+PX(i):'');
 // الأقسام اللي صاحب المحل بيضيفها بتتحط بعد الأساسية، فأرقام الأقسام القديمة ما بتتغيرش
-const BASE=CATS.length,setCats=c=>{const a=c?.cats||[];CATS.splice(BASE,99,...a);ONE.splice(BASE,99,...a)};
-async function catOp(n,i){n=String(n||'').trim();if(n.length<2)throw Error('اكتب اسم القسم');const h=CATS.findIndex(x=>norm(x)===norm(n));if(h>=0&&h!==i+BASE)return i==null?h:Promise.reject(Error('القسم ده موجود'));const[r]=await call('ops',[{id:uid(),k:'cat',n,i}]);if(!r.ok)throw Error(r.err);D.cfg.cats=r.cats;setCats(D.cfg);return CATS.indexOf(n)}
+// القسم الجديد بيتكتب اسمه وبعده حرفه، زي: بروشات BR
+const splitC=s=>{const m=/^(.*\S)\s+([A-Za-z]{1,4})$/.exec(String(s).trim());return m?[m[1],m[1],m[2].toUpperCase()]:[s,s,'']};
+const BASE=CT.length,setCats=c=>{const a=(c?.cats||[]).map(splitC);CT.splice(BASE,99,...a);CATS.splice(BASE,99,...a.map(x=>x[0]));ONE.splice(BASE,99,...a.map(x=>x[1]))};
+async function catOp(s,i){const[n,,x]=splitC(s||'');if(!x||n.length<2)throw Error('اكتب اسم القسم وبعده حرفه بالإنجليزي، زي: بروشات BR');const h=CATS.findIndex(y=>norm(y)===norm(n));if(h>=0&&h!==i+BASE)return i==null?h:Promise.reject(Error('القسم ده موجود'));const w=CT.findIndex((y,k)=>y[2]===x&&k!==i+BASE);if(w>=0)throw Error(`الحرف ${x} مستخدم في قسم «${CATS[w]}». اختار حرف تاني.`);const[r]=await call('ops',[{id:uid(),k:'cat',n:n+' '+x,i}]);if(!r.ok)throw Error(r.err);D.cfg.cats=r.cats;setCats(D.cfg);return CATS.indexOf(n)}
+// البحث بحرف القسم لوحده يجيب القسم كله
+const byPx=(s,c)=>{const h=CT.some(x=>x[2]&&x[2].toLowerCase()===s);return h?PX(c).toLowerCase()===s:null};
+const cd=p=>p.hc||p.code; // الكود الظاهر: حرف القسم ورقمه
 const CLR=['Gold','Silver'],opt=x=>[x.cl,x.sz&&'مقاس '+x.sz].filter(Boolean).join('، ');
 const PAY=['كاش','فيزا','إنستاباي','اتصالات كاش'],ST=['جديد','يُجهَّز','خرج للتوصيل','تم التسليم'],stName=o=>o.st<0?'ملغي':o.st===2&&!o.ship?'جاهز للاستلام':ST[o.st];
 const ls={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem('taj-'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('taj-'+k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem('taj-'+k)}catch{}}};
@@ -36,7 +46,7 @@ const prod=i=>{const p=D.p.get(i);if(p&&!D.q.some(x=>x.o.pid===i&&(x.o.k==='prod
 const sales=()=>{const v=new Set(D.q.filter(x=>x.o.k==='void').map(x=>x.o.sale)),l=[...D.s.values()];for(const{o}of D.q)if(o.k==='sale'&&!D.s.has(o.id))l.push({...o,t:o.t,u:D.me?.name,src:0,void:0,wait:1});return l.map(s=>v.has(s.id)?{...s,void:1}:s).sort((a,b)=>b.ts-a.ts)};
 const exps=()=>[...D.e.values(),...D.q.filter(x=>x.o.k==='exp'&&!D.e.has(x.o.id)).map(x=>({...x.o,wait:1}))].sort((a,b)=>b.ts-a.ts);
 const orders=()=>{const st=new Map(D.q.filter(x=>x.o.k==='ost').map(x=>[x.o.oid,x.o.st]));return[...D.o.values()].map(o=>st.has(o.id)?{...o,st:st.get(o.id)}:o).sort((a,b)=>b.ts-a.ts)};
-const find=(l,s,c=-1)=>{s=norm(s);return l.filter(p=>(c<0||p.c===c)&&(!s||String(p.code).startsWith(s)||norm(p.bc).startsWith(s)||norm(p.hc).startsWith(s)||norm(p.n).includes(s)))};
+const find=(l,s,c=-1)=>{s=norm(s);return l.filter(p=>(c<0||p.c===c)&&(!s||(byPx(s,p.c)??(String(p.code).startsWith(s)||norm(p.bc).startsWith(s)||norm(p.hc).startsWith(s)||norm(p.n).includes(s)))))};
 async function load(){for(const p of await tx('p','readonly',s=>s.getAll()))D.p.set(p.id,p);const m=await kv.get('m');if(m){D.v=m.v;D.cfg=m.cfg||{};setCats(D.cfg);m.o.forEach(x=>D.o.set(x.id,x));m.s.forEach(x=>D.s.set(x.id,x));m.e.forEach(x=>D.e.set(x.id,x))}
  D.q=await tx('q','readonly',s=>s.getAll());for(const x of D.q)if(x.pic)x.blob='data:image/jpeg;base64,'+x.pic.s;calc()}
 async function push(o,pic){o={id:uid(),ts:Date.now(),...o};const r={o,...(pic?{pic}:{})};r.n=await tx('q','readwrite',s=>s.add(r));if(pic)r.blob='data:image/jpeg;base64,'+pic.s;D.q.push(r);calc();D.upd();tick();return o}

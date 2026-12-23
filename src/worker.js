@@ -71,7 +71,7 @@ const isDup = e => /UNIQUE constraint failed: ops\.id/.test(e.message + (e.cause
 const isGuard = e => /constraint failed: (guard|x)/i.test(e.message + (e.cause?.message || ''));
 
 // الصف العام للعميل: من غير تكلفة ومن غير العدد الحقيقي فوق 9
-const PUB = `json_array(id,code,n,c,p,CASE WHEN ok=1 AND del=0 THEN max(0,min(q,9)) ELSE 0 END,img,cl)`;
+const PUB = `json_array(id,code,n,c,p,CASE WHEN ok=1 AND del=0 THEN max(0,min(q,9)) ELSE 0 END,img,cl,hc)`;
 async function cat(env, since) {
   const db = env.DB, q = () => db.batch([
     db.prepare(`SELECT x FROM meta WHERE k='cfg'`), db.prepare(`SELECT x FROM meta WHERE k='snapv'`),
@@ -97,11 +97,11 @@ async function order(req, env) {
   if (!m.size) throw new E('السلة فارغة'); if ([...m.values()].reduce((a, c) => a + c, 0) > 20) throw new E('الحد الأقصى 20 قطعة في الطلب الواحد');
   await limit(env, 'o' + (req.headers.get('cf-connecting-ip') || ''), 6, 3600);
   const opn = await db.prepare('SELECT count(*) n FROM orders WHERE ph=? AND st=0').bind(ph).first(); if (opn.n >= 2) throw new E('عندك طلبان لم يتأكدا بعد. انتظر اتصال المحل.');
-  const ids = [...m.keys()], rows = (await db.prepare(`SELECT id,code,n,c,p,cost,q,cl FROM prods WHERE ok=1 AND del=0 AND id IN (${ids.map(() => '?')})`).bind(...ids).all()).results;
+  const ids = [...m.keys()], rows = (await db.prepare(`SELECT id,code,n,c,p,cost,q,cl,hc FROM prods WHERE ok=1 AND del=0 AND id IN (${ids.map(() => '?')})`).bind(...ids).all()).results;
   const short = ids.filter(i => { const p = rows.find(r => r.id === i); return !p || p.q < m.get(i) });
   if (short.length) return { ok: 0, short: short.map(i => ({ id: i, q: Math.max(0, rows.find(r => r.id === i)?.q || 0) })) };
   for (const x of L) { const r = rows.find(r => r.id === x.id); if (r.cl && x.cl && CLR[r.cl - 1] !== x.cl) throw new E(`«${r.n || r.code}» متاحة ${CLR[r.cl - 1]} بس. احذفها من السلة واختارها من جديد.`) }
-  const it = L.map(x => { const r = rows.find(r => r.id === x.id); return { id: r.id, k: r.code, n: r.n, c: r.c, p: r.p, q: x.q, ...(x.cl ? { cl: x.cl } : {}), ...(x.sz ? { sz: x.sz } : {}) } }), fee = ship ? JSON.parse((await db.prepare(`SELECT x FROM meta WHERE k='cfg'`).first())?.x || '{}').fee | 0 : 0, t = it.reduce((a, x) => a + x.p * x.q, 0) + fee, ts = Date.now();
+  const it = L.map(x => { const r = rows.find(r => r.id === x.id); return { id: r.id, k: r.hc || r.code, n: r.n, c: r.c, p: r.p, q: x.q, ...(x.cl ? { cl: x.cl } : {}), ...(x.sz ? { sz: x.sz } : {}) } }), fee = ship ? JSON.parse((await db.prepare(`SELECT x FROM meta WHERE k='cfg'`).first())?.x || '{}').fee | 0 : 0, t = it.reduce((a, x) => a + x.p * x.q, 0) + fee, ts = Date.now();
   try {
     const r = await db.batch([db.prepare('INSERT INTO ops VALUES(?)').bind(id), bump(db),
       ...ids.flatMap(i => [db.prepare('INSERT INTO guard VALUES((SELECT q-? FROM prods WHERE id=? AND ok=1 AND del=0))').bind(m.get(i), i), db.prepare(`UPDATE prods SET q=q-?, v=${V} WHERE id=?`).bind(m.get(i), i)]),
@@ -113,8 +113,8 @@ async function order(req, env) {
 
 // تسجيل بيع: الفاتورة وخصم المخزن وأرقام اليوم مع بعض، يا كلهم يا ولا حاجة
 async function saleStmts(db, s, u, src, stock) {
-  const rows = (await db.prepare(`SELECT id,code,n,c,cost FROM prods WHERE id IN (${s.it.map(() => '?')})`).bind(...s.it.map(x => x.id)).all()).results;
-  const it = s.it.map(x => { const r = rows.find(r => r.id === x.id); if (!r) throw new E('منتج غير موجود'); return { id: r.id, k: r.code, n: r.n, c: r.c, p: x.p, q: x.q, ...(x.cl ? { cl: x.cl } : {}), ...(x.sz ? { sz: x.sz } : {}) } });
+  const rows = (await db.prepare(`SELECT id,code,hc,n,c,cost FROM prods WHERE id IN (${s.it.map(() => '?')})`).bind(...s.it.map(x => x.id)).all()).results;
+  const it = s.it.map(x => { const r = rows.find(r => r.id === x.id); if (!r) throw new E('منتج غير موجود'); return { id: r.id, k: r.hc || r.code, n: r.n, c: r.c, p: x.p, q: x.q, ...(x.cl ? { cl: x.cl } : {}), ...(x.sz ? { sz: x.sz } : {}) } });
   const g = it.reduce((a, x) => a + x.p * x.q, 0), d = Math.min(s.d, g), t = g - d, cost = it.reduce((a, x) => a + rows.find(r => r.id === x.id).cost * x.q, 0), day = dayOf(s.ts);
   return [bump(db), ...(stock ? it.map(x => db.prepare(`UPDATE prods SET q=q-?, v=${V} WHERE id=?`).bind(x.q, x.id)) : []),
     db.prepare(`INSERT INTO sales VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,${V})`).bind(s.id, s.no, s.ts, day, JSON.stringify(it), t, d, cost, s.pay, src, s.ph, u.name), ...tally(db, day, it, t, cost, g, 1)];
@@ -123,6 +123,13 @@ const tally = (db, day, it, t, cost, g, k) => { const c = {}; it.forEach(x => c[
   return [db.prepare('INSERT INTO daily VALUES(?,?,?,?,0) ON CONFLICT(day) DO UPDATE SET s=s+excluded.s,c=c+excluded.c,n=n+excluded.n').bind(day, t * k, cost * k, k),
     ...Object.entries(c).map(([i, x]) => db.prepare('INSERT INTO dcat VALUES(?,?,?) ON CONFLICT(day,c) DO UPDATE SET s=s+excluded.s').bind(day, +i, Math.round(g ? x * t / g : 0) * k))] };
 const CLR = ['Gold', 'Silver'];
+// كود القطعة: حرف القسم وبعده رقم بالترتيب. الترتيب هنا زي ترتيب CT في core.js
+const BPX = ['R', 'C', 'A', 'E', 'BC', 'ANK', 'T', '', 'K', 'H', 'W', 'B', 'N', 'D', 'T', 'M', 'NM', 'WM', 'DM', 'S', 'DF', 'RFM', 'CF', 'RF'];
+const pxOf = async (db, c) => c < BPX.length ? BPX[c] : /\s([A-Z]{1,4})$/.exec(JSON.parse((await db.prepare(`SELECT x FROM meta WHERE k='cfg'`).first())?.x || '{}').cats?.[c - BPX.length] || '')?.[1] || '';
+const nextHc = x => x ? `(SELECT '${x}'||(coalesce(max(CAST(substr(hc,${x.length + 1}) AS INTEGER)),0)+1) FROM prods WHERE hc GLOB '${x}[0-9]*')` : `''`;
+// مرة واحدة بس: القطع اللي اترفعت قبل الترقيم تاخد أكوادها
+let filled = false;
+async function fill(db) { if (filled) return; if (!(await db.prepare(`SELECT 1 FROM meta WHERE k='hc1'`).first())) { const r = (await db.prepare(`SELECT id,c FROM prods WHERE del=0 AND hc='' ORDER BY code LIMIT 500`).all()).results, a = []; for (const p of r) { const x = await pxOf(db, p.c); if (x) a.push(db.prepare(`UPDATE prods SET hc=${nextHc(x)},v=${V} WHERE id=? AND hc=''`).bind(p.id)) } await db.batch([db.prepare(`INSERT INTO meta VALUES('hc1','1')`), bump(db), ...a]).catch(e => { if (!/UNIQUE/.test(e.message)) throw e }) } filled = true }
 const need = (u, ...r) => { if (!r.includes(u.role)) throw new E('حسابك لا يسمح بهذه العملية', 403) };
 const tsOk = x => { const n = Number(x), now = Date.now(); return n > now - 90 * 864e5 && n < now + 36e5 ? Math.round(n) : now };
 async function op(env, u, o) {
@@ -135,17 +142,18 @@ async function op(env, u, o) {
   else if (o.k === 'exp') { need(u, 'owner', 'cashier'); const ts = tsOk(o.ts), a = int(o.a, 1), day = dayOf(ts);
     st = [bump(db), P(`INSERT INTO exp VALUES(?,?,?,?,?,?,${V})`, id, ts, day, str(o.t, 80), a, u.name), P('INSERT INTO daily VALUES(?,0,0,0,?) ON CONFLICT(day) DO UPDATE SET e=e+excluded.e', day, a)] }
   else if (o.k === 'adj') { need(u, 'owner', 'stock'); const dq = int(o.dq, -99999, 99999); st = [bump(db), P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, dq, okId(o.pid)), P('INSERT INTO moves(pid,dq,why,u,ts) VALUES(?,?,?,?,?)', o.pid, dq, str(o.why, 60), u.name, Date.now())] }
-  else if (o.k === 'prod') { need(u, 'owner', 'stock'); const pid = okId(o.pid), f = o.f || {}, img = f.img == null ? null : (/^\d+-[\w-]{6,60}$/.test(f.img) ? f.img : ''), old = await P('SELECT img FROM prods WHERE id=?', pid).first();
-    if (!old) st = [bump(db), P('UPDATE seq SET code=code+1'), P(`INSERT INTO prods(id,code,n,c,p,cost,q,img,ok,del,v,ts,cl) VALUES(?,(SELECT code FROM seq),?,?,?,?,?,?,1,0,${V},?,?)`, pid, str(f.n, 80), int(f.c || 0, 0, 60), int(f.p, 1), int(f.cost || 0), int(f.q || 0, 0, 99999), img || '', Date.now(), int(f.cl || 0, 0, 2))];
-    else { const set = [], a = []; const S = (k, x) => { set.push(k + '=?'); a.push(x) }; if ('n' in f) S('n', str(f.n, 80)); if ('c' in f) S('c', int(f.c, 0, 60)); if ('cl' in f) S('cl', int(f.cl, 0, 2)); if ('p' in f) S('p', int(f.p, 1)); if ('cost' in f) S('cost', int(f.cost)); if ('ok' in f) S('ok', f.ok ? 1 : 0); if (img) S('img', img); if ('del' in f) S('del', f.del ? 1 : 0); if (!set.length) return res;
-      st = [bump(db), P(`UPDATE prods SET ${set},v=${V} WHERE id=?`, ...a, pid)]; if (old.img && ((img && img !== old.img) || f.del)) res.drop = old.img } }
-  else if (o.k === 'cat') { need(u, 'owner', 'stock'); const n = str(o.n, 24), get = async () => JSON.parse((await P(`SELECT x FROM meta WHERE k='cfg'`).first())?.x || '{}').cats || [], a = await get(); if (n.length < 2) throw new E('اكتب اسم القسم');
+  else if (o.k === 'prod') { need(u, 'owner', 'stock'); const pid = okId(o.pid), f = o.f || {}, img = f.img == null ? null : (/^\d+-[\w-]{6,60}$/.test(f.img) ? f.img : ''), old = await P('SELECT img,c,hc FROM prods WHERE id=?', pid).first();
+    if (!old) st = [bump(db), P('UPDATE seq SET code=code+1'), P(`INSERT INTO prods(id,code,n,c,p,cost,q,img,ok,del,v,ts,cl,hc) VALUES(?,(SELECT code FROM seq),?,?,?,?,?,?,1,0,${V},?,?,${nextHc(await pxOf(db, int(f.c || 0, 0, 99)))})`, pid, str(f.n, 80), int(f.c || 0, 0, 99), int(f.p, 1), int(f.cost || 0), int(f.q || 0, 0, 99999), img || '', Date.now(), int(f.cl || 0, 0, 2))];
+    else { const set = [], a = []; const S = (k, x) => { set.push(k + '=?'); a.push(x) }; if ('n' in f) S('n', str(f.n, 80)); if ('c' in f) S('c', int(f.c, 0, 99)); if ('cl' in f) S('cl', int(f.cl, 0, 2)); if ('p' in f) S('p', int(f.p, 1)); if ('cost' in f) S('cost', int(f.cost)); if ('ok' in f) S('ok', f.ok ? 1 : 0); if (img) S('img', img); if ('del' in f) S('del', f.del ? 1 : 0); if (!set.length) return res;
+      let nh = ''; if ('c' in f && int(f.c, 0, 99) !== old.c) { const was = await pxOf(db, old.c), x = await pxOf(db, int(f.c, 0, 99)); if (x && x !== was && (!old.hc || new RegExp(`^${was}\\d+$`).test(old.hc))) nh = ',hc=' + nextHc(x) } // نقلها لقسم تاني: تاخد كود القسم الجديد
+      st = [bump(db), P(`UPDATE prods SET ${set}${nh},v=${V} WHERE id=?`, ...a, pid)]; if (old.img && ((img && img !== old.img) || f.del)) res.drop = old.img } }
+  else if (o.k === 'cat') { need(u, 'owner', 'stock'); const n = str(o.n, 30), get = async () => JSON.parse((await P(`SELECT x FROM meta WHERE k='cfg'`).first())?.x || '{}').cats || [], a = await get(); if (n.length < 2) throw new E('اكتب اسم القسم');
     if (a.some((x, i) => x === n && i !== o.i)) return { cats: a }; if (o.i == null && a.length >= 40) throw new E('وصلت لأقصى عدد أقسام');
     const i = o.i == null ? '#' : int(o.i, 0, a.length - 1);
     await db.batch([P('INSERT INTO ops VALUES(?)', id), bump(db), P(`INSERT OR IGNORE INTO meta VALUES('cfg','{}')`), P(`UPDATE meta SET x=json_set(x,'$.cats',json(coalesce(json_extract(x,'$.cats'),'[]'))) WHERE k='cfg'`), P(`UPDATE meta SET x=json_set(x,'$.cats[${i}]',?) WHERE k='cfg'`, n)]); return { cats: await get() } }
-  else if (o.k === 'codes') { const pid = okId(o.pid), cl = x => { x = str(x, 40).toUpperCase(); if (x && !/^[A-Z0-9][A-Z0-9 ._\/-]*$/.test(x)) throw new E('الكود أرقام أو حروف إنجليزية بس'); return x }, bc = cl(o.bc), hc = cl(o.hc);
+  else if (o.k === 'codes') { const pid = okId(o.pid), cl = x => { x = str(x, 40).toUpperCase(); if (x && !/^[A-Z0-9][A-Z0-9 ._\/-]*$/.test(x)) throw new E('الكود أرقام أو حروف إنجليزية بس'); return x }, bc = cl(o.bc), hc = cl(o.hc).replace(/ /g, ''), row = await P('SELECT c FROM prods WHERE id=?', pid).first(); if (!row) throw new E('القطعة غير موجودة'); const auto = hc ? '' : await pxOf(db, row.c);
     for (const x of new Set([bc, hc])) if (x) { const w = await P(`SELECT code,n FROM prods WHERE id<>? AND del=0 AND (bc=? OR hc=? OR code=?)`, pid, x, x, /^\d{1,9}$/.test(x) ? +x : -1).first(); if (w) throw new E(`الكود ${x} متسجل على قطعة تانية: ${w.n || w.code}`) }
-    st = [bump(db), P(`UPDATE prods SET bc=?,hc=?,v=${V} WHERE id=?`, bc, hc, pid)] }
+    st = [bump(db), P(`UPDATE prods SET bc=?,hc=${auto ? nextHc(auto) : '?'},v=${V} WHERE id=?`, ...(auto ? [bc] : [bc, hc]), pid)] }
   else if (o.k === 'ost') { need(u, 'owner', 'cashier'); const r = await P('SELECT * FROM orders WHERE id=?', okId(o.oid)).first(); if (!r) throw new E('الطلب غير موجود'); const to = int(o.st, -1, 3), it = JSON.parse(r.it);
     if (r.st < 0 || r.st > 2 || (to !== -1 && to !== r.st + 1)) throw new E('حالة الطلب اتغيّرت من جهاز آخر');
     st = [P('INSERT INTO guard VALUES((SELECT CASE st WHEN ? THEN 1 END FROM orders WHERE id=?))', r.st, r.id), P('DELETE FROM guard')];
@@ -200,6 +208,7 @@ async function api(req, env, url) {
   if (p === 'setup' && post) { const b = await req.json(), s = rid(), k = okKey(b.key), u = okUser(b.u), name = str(b.name, 40) || u; const r = await db.prepare(`INSERT INTO users SELECT ?,?,'owner',?,?,1 WHERE NOT EXISTS(SELECT 1 FROM users)`).bind(u, name, s, await sha(s + k)).run(); if (!r.meta.changes) throw new E('الحساب الرئيسي موجود بالفعل', 409); return session(env, { u, name, role: 'owner' }) }
   if (p === 'login' && post) { const b = await req.json(), u = okUser(b.u); await limit(env, 'l' + ip + u, 10, 900); const r = await db.prepare('SELECT * FROM users WHERE u=? AND ok=1').bind(u).first(); if (!r || await sha(r.salt + okKey(b.key)) !== r.hash) throw new E('الاسم أو كلمة السر غير صحيحة', 401); return session(env, r) }
   const u = await who(req, env);
+  if (p === 'sync') await fill(db);
   if (p === 'sync') return sync(env, u, int(url.searchParams.get('v') || 0, 0, 1e12));
   if (p === 'ops' && post) { const a = await req.json(); if (!Array.isArray(a) || a.length > 20) throw new E('دفعة غير صحيحة'); const out = []; for (const o of a) try { out.push({ ok: 1, ...await op(env, u, o) }) } catch (e) { if (!(e instanceof E)) throw e; out.push({ ok: 0, err: e.message }) } return out }
   if (p === 'img' && post) { need(u, 'owner', 'stock'); return putImg(env, req) }
