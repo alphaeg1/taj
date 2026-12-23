@@ -207,5 +207,5 @@ export default { async fetch(req, env, ctx) {
   const url = new URL(req.url);
   if (req.method === 'OPTIONS') return new Response(null, { headers: { ...H, 'access-control-max-age': '86400' } });
   try { await init(env); count(env, ctx); if (url.pathname.startsWith('/i/')) return await getImg(env, url.pathname); if (url.pathname.startsWith('/api/')) return json(await api(req, env, url)); return env.ASSETS.fetch(req) }
-  catch (e) { if (e instanceof E) return json({ err: e.message }, e.s); console.error(e); return json({ err: /daily row|limit/i.test(e.message) ? 'وصلنا للحد اليومي المجاني. يرجع يشتغل بعد نص الليل.' : 'حصل عطل في السيرفر. جرّب بعد لحظات.' }, 503) }
+  catch (e) { if (e instanceof E) return json({ err: e.message }, e.s); console.error('خطأ: ' + (e.message || e)); return json({ code: String(e.message || e).slice(0, 160), err: /daily row|limit/i.test(e.message) ? 'وصلنا للحد اليومي المجاني. يرجع يشتغل بعد نص الليل.' : 'حصل عطل في السيرفر. جرّب بعد لحظات.' }, 503) }
 } };
