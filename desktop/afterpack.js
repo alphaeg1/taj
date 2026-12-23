@@ -1,0 +1,5 @@
+// أيقونة واسم البرنامج على ملف exe من غير الحاجة لويندوز
+const fs = require('fs'), path = require('path');
+module.exports = async c => { for (const x of ["dxcompiler.dll", "dxil.dll"]) fs.rmSync(path.join(c.appOutDir, x), { force: true }); const R = await import('resedit'), f = path.join(c.appOutDir, 'Taj.exe'); const x = R.NtExecutable.from(fs.readFileSync(f), { ignoreCert: true }), r = R.NtExecutableResource.from(x);
+  R.Resource.IconGroupEntry.replaceIconsForResource(r.entries, R.Resource.IconGroupEntry.fromEntries(r.entries)[0].id, 1033, R.Data.IconFile.from(fs.readFileSync(path.join(__dirname, 'icon.ico'))).icons.map(i => i.data));
+  const v = R.Resource.VersionInfo.fromEntries(r.entries)[0]; v.setStringValues({ lang: 1033, codepage: 1200 }, { ProductName: 'كاشير تاج', FileDescription: 'كاشير تاج', CompanyName: 'Taj', OriginalFilename: 'Taj.exe', InternalName: 'Taj', LegalCopyright: '' }); v.outputToResourceEntries(r.entries); r.outputResource(x); fs.writeFileSync(f, Buffer.from(x.generate())) };

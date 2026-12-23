@@ -1,0 +1,15 @@
+{
+  "name": "taj",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./docs", "binding": "ASSETS", "run_worker_first": ["/api/*", "/i/*"] },
+  // قاعدة للبيانات، وأربع قواعد للصور. لإضافة مساحة: زوّد IMG5 ثم IMG6 وهكذا.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "taj-data" },
+    { "binding": "IMG1", "database_name": "taj-img1" },
+    { "binding": "IMG2", "database_name": "taj-img2" },
+    { "binding": "IMG3", "database_name": "taj-img3" },
+    { "binding": "IMG4", "database_name": "taj-img4" }
+  ]
+}

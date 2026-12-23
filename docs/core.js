@@ -1,0 +1,72 @@
+// المحرك المشترك: التخزين على الجهاز، والطابور، والمزامنة
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Math.round(n||0).toLocaleString('en-US'),egp=n=>num(n)+' ج';
+const uid=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const norm=s=>String(s??'').trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const int=(s,d=0)=>{const n=parseInt(norm(s).replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:d};
+const CATS=['خواتم','سلاسل','أساور','حلقان','غوايش','خلاخيل','أطقم','أخرى'],ONE=['خاتم','سلسلة','إسورة','حلق','غويشة','خلخال','طقم','قطعة'];
+const PAY=['كاش','فيزا','إنستاباي'],ST=['جديد','يُجهَّز','خرج للتوصيل','تم التسليم'],stName=o=>o.st<0?'ملغي':o.st===2&&!o.ship?'جاهز للاستلام':ST[o.st];
+const ls={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem('taj-'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('taj-'+k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem('taj-'+k)}catch{}}};
+const DESK=window.tajDesk||null;
+const API=()=>ls.get('api')||(window.TAJ||{}).api||(/^https?:$/.test(location.protocol)&&!location.hostname.endsWith('github.io')?location.origin:'');
+const pic=(p,z='s')=>p.img?`<img src="${API()}/i/${esc(p.img)}.${z}" alt="" loading="lazy" decoding="async">`:p.blob?`<img src="${p.blob}" alt="">`:'<span class="noimg"></span>';
+class ApiErr extends Error{constructor(m,s){super(m);this.s=s}}
+async function call(p,body,o={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),o.ms||20000);let r;try{r=await fetch(API()+'/api/'+p,{method:body!==undefined?'POST':'GET',body:body!==undefined?JSON.stringify(body):undefined,signal:c.signal,headers:{...(body!==undefined?{'content-type':'application/json'}:{}),...(ls.get('tok')&&!o.pub?{authorization:'Bearer '+ls.get('tok')}:{})}})}catch{throw new ApiErr('لا يوجد اتصال بالنت',0)}finally{clearTimeout(t)}
+ let j;try{j=await r.json()}catch{throw new ApiErr('السيرفر لم يرد كما يجب',r.status===200?502:r.status)}if(!r.ok)throw new ApiErr(j.err||'حصل عطل',r.status);return j}
+async function derive(u,pw){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode('taj:'+u.trim().toLowerCase()),iterations:200000},k,256);return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+// IndexedDB
+let dbp;const idb=()=>dbp||=new Promise((ok,no)=>{const r=indexedDB.open('taj',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('p',{keyPath:'id'});d.createObjectStore('kv');d.createObjectStore('q',{keyPath:'n',autoIncrement:true})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(s,m,f)=>{const d=await idb();return new Promise((ok,no)=>{const t=d.transaction(s,m),r=f(t.objectStore(s));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error)})};
+const kv={get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>{s.put(v,k)})};
+// الحالة
+const D={v:0,p:new Map,o:new Map,s:new Map,e:new Map,cfg:{},q:[],on:navigator.onLine,me:ls.get('me'),dev:ls.get('dev',0),upd(){},net(){},out(){}};
+let pend=new Map;
+function calc(){pend=new Map;const a=(i,n)=>pend.set(i,(pend.get(i)||0)+n);for(const{o}of D.q){if(o.k==='sale')o.it.forEach(x=>a(x.id,-x.q));if(o.k==='adj')a(o.pid,o.dq);if(o.k==='void'){const s=D.s.get(o.sale)||D.q.find(x=>x.o.id===o.sale)?.o;s?.it.forEach(x=>a(x.id,x.q))}if(o.k==='ost'&&o.st===-1)D.o.get(o.oid)?.it.forEach(x=>a(x.id,x.q))}}
+const qty=p=>p.q+(pend.get(p.id)||0);
+const products=()=>{const m=new Map(D.p);for(const{o,blob}of D.q)if(o.k==='prod'){const b=m.get(o.pid)||{id:o.pid,code:'—',n:'',c:0,p:0,cost:0,q:0,img:'',ok:1,del:0,v:9e15};m.set(o.pid,{...b,...o.f,...(blob?{img:'',blob}:{})})}return[...m.values()].filter(p=>!p.del).sort((a,b)=>b.v-a.v||b.code-a.code)};
+const prod=i=>{const p=D.p.get(i);if(p&&!D.q.some(x=>x.o.pid===i&&x.o.k==='prod'))return p;return products().find(p=>p.id===i)};
+const sales=()=>{const v=new Set(D.q.filter(x=>x.o.k==='void').map(x=>x.o.sale)),l=[...D.s.values()];for(const{o}of D.q)if(o.k==='sale'&&!D.s.has(o.id))l.push({...o,t:o.t,u:D.me?.name,src:0,void:0,wait:1});return l.map(s=>v.has(s.id)?{...s,void:1}:s).sort((a,b)=>b.ts-a.ts)};
+const exps=()=>[...D.e.values(),...D.q.filter(x=>x.o.k==='exp'&&!D.e.has(x.o.id)).map(x=>({...x.o,wait:1}))].sort((a,b)=>b.ts-a.ts);
+const orders=()=>{const st=new Map(D.q.filter(x=>x.o.k==='ost').map(x=>[x.o.oid,x.o.st]));return[...D.o.values()].map(o=>st.has(o.id)?{...o,st:st.get(o.id)}:o).sort((a,b)=>b.ts-a.ts)};
+const find=(l,s,c=-1)=>{s=norm(s);return l.filter(p=>(c<0||p.c===c)&&(!s||String(p.code).startsWith(s)||norm(p.n).includes(s)))};
+async function load(){for(const p of await tx('p','readonly',s=>s.getAll()))D.p.set(p.id,p);const m=await kv.get('m');if(m){D.v=m.v;D.cfg=m.cfg||{};m.o.forEach(x=>D.o.set(x.id,x));m.s.forEach(x=>D.s.set(x.id,x));m.e.forEach(x=>D.e.set(x.id,x))}
+ D.q=await tx('q','readonly',s=>s.getAll());for(const x of D.q)if(x.pic)x.blob='data:image/jpeg;base64,'+x.pic.s;calc()}
+async function push(o,pic){o={id:uid(),ts:Date.now(),...o};const r={o,...(pic?{pic}:{})};r.n=await tx('q','readwrite',s=>s.add(r));if(pic)r.blob='data:image/jpeg;base64,'+pic.s;D.q.push(r);calc();D.upd();tick();return o}
+const rm=async l=>{if(!l.length)return;await tx('q','readwrite',s=>{l.forEach(x=>s.delete(x.n))});D.q=D.q.filter(x=>!l.includes(x));calc()};
+let busy=null,again=0;
+const tick=()=>{if(busy){again=1;return busy}return busy=(async()=>{const t0=D.on;let ch=0;try{if(!D.me||!ls.get('tok'))return;
+  const done=[];
+  while(1){const w=D.q.filter(x=>!done.includes(x));if(!w.length)break;let b=[];
+   if(w[0].pic&&!w[0].o.f.img){const x=w[0];const r=await call('img',{id:x.o.id,...x.pic},{ms:60000});x.o.f.img=r.img;await tx('q','readwrite',s=>{const{blob,...y}=x;s.put(y)});b=[x]}
+   else{for(const x of w){if(b.length===20||(x.pic&&!x.o.f.img))break;b.push(x)}}
+   const r=await call('ops',b.map(x=>x.o));const bad=[];r.forEach((y,i)=>{if(y.ok)done.push(b[i]);else{bad.push(b[i]);toast((b[i].o.k==='sale'?'فاتورة '+b[i].o.no+': ':'')+y.err)}});if(bad.length){const f=(await kv.get('bad'))||[];await kv.set('bad',[...f,...bad.map((x,i)=>({o:x.o,at:Date.now()}))].slice(-50));await rm(bad)}ch=1;D.net()}
+  let r;do{r=await call('sync?v='+D.v);if(r.p.length||r.o.length||r.s.length||r.e.length||r.v!==D.v||done.length)ch=1;const fresh=r.o.filter(o=>o.st===0&&!D.o.has(o.id));
+   r.p.forEach(p=>D.p.set(p.id,p));r.o.forEach(o=>D.o.set(o.id,{...o,it:JSON.parse(o.it)}));r.s.forEach(s=>D.s.set(s.id,{...s,it:JSON.parse(s.it)}));r.e.forEach(e=>D.e.set(e.id,e));D.cfg=r.cfg;D.v=r.v;
+   if(r.p.length)await tx('p','readwrite',s=>{r.p.forEach(p=>s.put(p))});if(fresh.length&&D.ready)D.onOrder?.(fresh)}while(r.more);
+  if(ch){const old=Date.now()-3*864e5;for(const m of[D.s,D.e])for(const[k,x]of m)if(x.ts<old)m.delete(k);for(const[k,x]of D.o)if((x.st<0||x.st>2)&&x.ts<old)D.o.delete(k);
+   await kv.set('m',{v:D.v,cfg:D.cfg,o:[...D.o.values()],s:[...D.s.values()],e:[...D.e.values()]})}
+  await rm(done);D.on=true;D.ready=1;D.err=''}
+ catch(e){if(e.s===401){ls.del('tok');D.out(e.message)}else{D.on=false;D.err=e.message}if(!(e instanceof ApiErr))console.error(e)}
+ finally{busy=null;D.net();if(ch||t0!==D.on)D.upd();if(again){again=0;if(D.on)tick()}}})()};
+async function enter(r){const same=ls.get('last')===r.me.u;if(!same){await tx('p','readwrite',s=>{s.clear()});await tx('kv','readwrite',s=>{s.clear()});D.p.clear();D.o.clear();D.s.clear();D.e.clear();D.v=0}ls.set('last',r.me.u);ls.set('tok',r.tok);ls.set('me',r.me);if(!same||!ls.get('dev'))ls.set('dev',r.dev);D.me=r.me;D.dev=ls.get('dev');D.ready=0}
+async function leave(){if(D.q.length)return toast(`فيه ${D.q.length} عملية لم تُرفع بعد. وصّل النت الأول ثم اخرج.`);call('logout',{}).catch(()=>{});ls.del('tok');ls.del('me');D.me=null;D.out()}
+// تصغير الصورة على الجهاز: نسخة صغيرة للعرض ونسخة كبيرة للتفاصيل
+async function shrink(f){const u=URL.createObjectURL(f);try{const m=new Image();m.src=u;await m.decode();const mk=(w,q)=>{const k=Math.min(1,w/Math.max(m.naturalWidth,m.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(m.naturalWidth*k);c.height=Math.round(m.naturalHeight*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(m,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',q).split(',')[1];c.width=c.height=0;return d};let l=mk(1000,.78);if(l.length>3e5)l=mk(900,.62);return{s:mk(340,.7),l}}finally{URL.revokeObjectURL(u)}}
+// واجهة مشتركة
+let tt;function toast(t){const e=$('#toast');e.textContent=t;e.className='on';clearTimeout(tt);tt=setTimeout(()=>e.className='',3800)}
+function sheet(x,cls=''){const s=$('#sheet');s.hidden=false;s.innerHTML=`<div class="bk" data-a="shut"></div><div class="pn ${cls}" role="dialog" aria-modal="true"><button class="x" data-a="shut" aria-label="إغلاق">×</button>${x}</div>`;document.documentElement.style.overflow='hidden'}
+function shut(){$('#sheet').hidden=true;$('#sheet').innerHTML='';document.documentElement.style.overflow=''}
+const ios=new Map;function page(h,list,tpl,empty){ios.get(h.id)?.disconnect();let i=0;h.innerHTML='';const more=()=>{h.querySelector('.sen')?.remove();h.insertAdjacentHTML('beforeend',list.slice(i,i+30).map(tpl).join(''));i+=30;if(i<list.length){const s=document.createElement('div');s.className='sen';h.append(s);io.observe(s)}};const io=new IntersectionObserver(e=>{if(e.some(x=>x.isIntersecting))more()},{rootMargin:'800px'});ios.set(h.id,io);if(!list.length)h.innerHTML=empty?`<p class="mt">${empty}</p>`:'';else more()}
+const press=b=>$$('button',b.parentNode).forEach(x=>x.setAttribute('aria-pressed',x===b));
+function sure(b,f){if(b.dataset.y)return f();b.dataset.y=1;const t=b.textContent;b.textContent='اضغط للتأكيد';setTimeout(()=>{if(b.isConnected){delete b.dataset.y;b.textContent=t}},3500)}
+const A={shut};document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b.dataset.i,b,e)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)shut()});
+const F={};document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,b=$('button:not([type=button])',f);if(!F[f.dataset.f]||f.dataset.w)return;f.dataset.w=1;if(b)b.disabled=true;try{await F[f.dataset.f](Object.fromEntries(new FormData(f)),f)}catch(x){const m=$('.err',f);m?m.textContent=x.message:toast(x.message)}finally{delete f.dataset.w;if(b)b.disabled=false}});
+const netHtml=()=>{const w=D.q.length;return`<span class="net ${!D.on?'off':w?'q':''}" title="${esc(D.err||'')}">${!D.on?(w?`من غير نت، ${w} في الانتظار`:'من غير نت'):w?`يُرفع ${w}`:'متصل'}</span>`};
+// الدخول
+let setup=false;async function loginView(msg=''){const v=$('#v');v.className='';$('#top')?.replaceChildren();const need=!API();setup=false;if(!need)try{setup=(await call('state',undefined,{pub:1})).setup}catch(e){if(!msg)msg=e.message}
+ v.innerHTML=`<div class="login"><form data-f="login"><b class="lg">تاج</b>${setup?'<p>أول تشغيل: اعمل الحساب الرئيسي. احفظ كلمة السر كويس.</p>':''}${need||DESK?`<label>رابط السيرفر<input name="api" type="url" dir="ltr" placeholder="https://taj.xxxx.workers.dev" value="${esc(API())}" ${need?'required':''}></label>`:''}${setup?'<label>اسمك<input name="name" required></label>':''}<label>اسم المستخدم<input name="u" dir="ltr" autocapitalize="none" autocomplete="username" required placeholder="بالإنجليزي"></label><label>كلمة السر<input name="pw" type="password" dir="ltr" autocomplete="${setup?'new-password':'current-password'}" minlength="${setup?8:1}" required></label><p class="err" role="alert">${esc(msg)}</p><button class="gold big">${setup?'أنشئ الحساب الرئيسي':'دخول'}</button></form></div>`}
+F.login=async d=>{if(d.api){const a=new URL(d.api);if(a.protocol!=='https:'&&a.hostname!=='localhost')throw Error('الرابط لازم يبدأ بـ https');const ch=a.origin!==API();ls.set('api',a.origin);if(ch){const s=(await call('state',undefined,{pub:1})).setup;if(s!==setup)return loginView()}}
+ const key=await derive(d.u,d.pw),r=await call(setup?'setup':'login',{u:d.u,name:d.name,key},{pub:1});if(D.q.length&&ls.get('last')!==r.me.u)throw Error(`فيه ${D.q.length} عملية لم تُرفع من حساب ${ls.get('last')}. ادخل بيه الأول.`);await enter(r);await start()};
+let start;async function run(app){D.out=m=>loginView(m||'');start=app;await load();if(D.me&&ls.get('tok'))app();else loginView();addEventListener('online',tick);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});setInterval(()=>{if(!document.hidden||DESK)tick()},10000);navigator.storage?.persist?.();if('serviceWorker'in navigator&&/^https?:$/.test(location.protocol)&&!DESK)navigator.serviceWorker.register(window.SW||'../sw.js').catch(()=>{})}

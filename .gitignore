@@ -1,0 +1,6 @@
+node_modules
+.wrangler
+.dev.vars
+desktop/ui
+desktop/dist
+desktop/node_modules
