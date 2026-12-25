@@ -1,5 +1,5 @@
 {
-"v": 29,
+"v": 30,
 "shell": 2,
 "setup": {
 "shell": 4,
@@ -8,19 +8,19 @@
 "size": 97685146
 },
 "files": {
-"admin/admin.js": "fc32689057e646a0171f6fd5d0ecdbd9e43aa9cf33c4456863a210272d8afb63",
-"admin/admin.webmanifest": "697cdbad542a5e4eda77b20f31fe1cd9361d0430ab9f02f2e20e2f6c4be3f390",
-"admin/index.html": "ec7e4c928ec0a20d3748a87bd04c45e5be97dbb6a4aec4b0b83db4356d34568f",
-"app.css": "e0bc90ba41e71038560b402e5f85a1b1a0ca9640a79bdc7baf7b78c9e60fc51f",
+"admin/admin.js": "58f195be0aaec269334800ee6d1c2085ba20ca62815f58c1372dcec305f83bb5",
+"admin/admin.webmanifest": "295379f1dba7af2fa7ee17a99a8a09f4ffe6d6d64faa3612057cb459be49b333",
+"admin/index.html": "13179b541f7b672f797916b0f1a7b89d483b24752f53b434c906d8d8ad58cfdd",
+"app.css": "7a96ad22131a96416b00c78965316a93828ebf8acb25343f30d89d9a011336c1",
 "config.js": "06bd1c9f298e9193cff64f8dc1a06839bf668e5cb985365845ad2857e30e0ab2",
-"core.js": "26a901c480dcaaba3f58f592035af46a3adabda698600d494ae2ddd9292e8b55",
+"core.js": "493c5db0fea3a5ece043ff2848c8ad580d22a5b72cf0b5b6629d8b34f8a100b2",
 "fonts/alex-ar.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
 "fonts/alex-la.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
 "fonts/ruqaa.woff2": "a2d18c431048642fd695211a9466364a3d7287942d701b4f21bce8969ed491ac",
-"icons/desk-180.png": "f5202bce3c68a44ab95444c98e120e16c8cb030725e11192e16d31b07127aec3",
-"icons/desk-192.png": "996a7dd3b0e9bc970935707154ac56f09a7f3439c2515eca42ee84e9af42e7ae",
-"icons/desk-512.png": "e9a5c456444f33508deaf0d527fee4c07690992f07787e3088c8c7ef43eb9d1c",
-"icons/desk-wood.jpg": "93a7cb6efb3c47e7c4af44cb2a1dcf79b0b6a6e91cfe42f70a604dedcc0192bc",
-"label.js": "043db8514bdf00503898dfe24b3bf54f1345a174b646994bb36c21d4817d110b"
+"icons/desk-180.png": "f4df459301aed9e52f3d6c8454e3cc6910b6be314609566162721d9ed93c525c",
+"icons/desk-192.png": "232e8cca55eac747f252b1519584e43faccb6b4c4544bfa3934c2d6da603d6c8",
+"icons/desk-512.png": "1361cccd3633aa0a971a069ba91b44814abb3d71ad3c870ff1671f3e1268d62c",
+"icons/desk-wood.webp": "6cac80ed906169a1ae86258601841128cab4ae7ce01d7cda48da530018961bd4",
+"label.js": "94a90c95b2c8878948eb30694d38da45409b9f6ca15772461607d8ac0c82c74c"
 }
 }

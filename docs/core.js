@@ -22,7 +22,7 @@ const cd=p=>p.hc||p.code; // الكود الظاهر: حرف القسم ورقم
 const CLR=['Gold','Silver'],opt=x=>[x.cl,x.sz&&'مقاس '+x.sz].filter(Boolean).join('، ');
 const PAY=['كاش','فيزا','إنستاباي','اتصالات كاش'],ST=['جديد','يُجهَّز','خرج للتوصيل','تم التسليم'],stName=o=>o.st<0?'ملغي':o.st===2&&!o.ship?'جاهز للاستلام':ST[o.st];
 const ls={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem('taj-'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('taj-'+k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem('taj-'+k)}catch{}}};
-const VER=29,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
+const VER=30,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
 const DESK=window.tajDesk||null;
 const API=()=>ls.get('api')||(window.TAJ||{}).api||(/^https?:$/.test(location.protocol)&&!location.hostname.endsWith('github.io')?location.origin:'');
 const pic=(p,z='s')=>p.img?`<img src="${API()}/i/${esc(p.img)}.${z}" alt="" loading="lazy" decoding="async">`:p.blob?`<img src="${p.blob}" alt="">`:'<span class="noimg"></span>';
@@ -38,7 +38,7 @@ const tx1=async(s,m,f)=>{const d=await idb();return new Promise((ok,no)=>{const 
 const tx=async(s,m,f)=>{try{return await late(tx1(s,m,f),9000)}catch(e){if(e?.name==='QuotaExceededError')throw e;dbp=null;return late(tx1(s,m,f),9000)}};
 const kv={get:k=>tx('kv','readonly',s=>s.get(k)),set:(k,v)=>tx('kv','readwrite',s=>{s.put(v,k)})};
 // غامق وفاتح: اختيار كل جهاز لوحده
-const HT=document.documentElement,modeI=()=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HT.dataset.m==='dark'?'M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0-9M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M19 5l-1.400 1.400M6.400 17.600L5 19':'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z'}"/></svg>`,modeT=()=>HT.dataset.m==='dark'?'الوضع الفاتح':'الوضع الغامق',modeB=()=>`<button class="md" data-a="mode" aria-label="${modeT()}" title="${modeT()}">${modeI()}</button>`,modeC=()=>{const c=document.querySelector('meta[name=theme-color]');if(c&&!/^#6a/.test(c.content))c.content=HT.dataset.m==='dark'?'#4c3125':'#e1cdab'};
+const HT=document.documentElement,modeI=()=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${HT.dataset.m==='dark'?'M12 7.5a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0-9M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.400 1.400M17.600 17.600L19 19M19 5l-1.400 1.400M6.400 17.600L5 19':'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z'}"/></svg>`,modeT=()=>HT.dataset.m==='dark'?'الوضع الفاتح':'الوضع الغامق',modeB=()=>`<button class="md" data-a="mode" aria-label="${modeT()}" title="${modeT()}">${modeI()}</button>`,modeC=()=>{const c=document.querySelector('meta[name=theme-color]');if(c&&!/^#2a/.test(c.content))c.content=HT.dataset.m==='dark'?'#1a1210':'#f8f5f1'};
 // الحالة
 const D={v:0,p:new Map,o:new Map,s:new Map,e:new Map,cfg:{},q:[],on:navigator.onLine,me:ls.get('me'),dev:ls.get('dev',0),upd(){},net(){},out(){}};
 let pend=new Map;
