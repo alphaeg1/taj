@@ -1,5 +1,5 @@
 {
-"v": 30,
+"v": 31,
 "shell": 2,
 "setup": {
 "shell": 4,
@@ -13,7 +13,7 @@
 "admin/index.html": "13179b541f7b672f797916b0f1a7b89d483b24752f53b434c906d8d8ad58cfdd",
 "app.css": "7a96ad22131a96416b00c78965316a93828ebf8acb25343f30d89d9a011336c1",
 "config.js": "06bd1c9f298e9193cff64f8dc1a06839bf668e5cb985365845ad2857e30e0ab2",
-"core.js": "493c5db0fea3a5ece043ff2848c8ad580d22a5b72cf0b5b6629d8b34f8a100b2",
+"core.js": "488529bf0e3ad8b8d71fa6a0fd0822b9556aa807d98c9a6c6f9105a6f01bff43",
 "fonts/alex-ar.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
 "fonts/alex-la.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
 "fonts/ruqaa.woff2": "a2d18c431048642fd695211a9466364a3d7287942d701b4f21bce8969ed491ac",
