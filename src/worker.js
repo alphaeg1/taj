@@ -161,6 +161,14 @@ async function op(env, u, o) {
     else { const set = [], a = []; const S = (k, x) => { set.push(k + '=?'); a.push(x) }; if ('n' in f) S('n', str(f.n, 80)); if ('c' in f) S('c', int(f.c, 0, 99)); if ('cl' in f) S('cl', int(f.cl, 0, 2)); if ('p' in f) S('p', int(f.p, 1)); if ('cost' in f) S('cost', int(f.cost)); if ('ok' in f) S('ok', f.ok ? 1 : 0); if (img) S('img', img); if ('del' in f) S('del', f.del ? 1 : 0); if (!set.length) return res;
       let nh = ''; if ('c' in f && int(f.c, 0, 99) !== old.c) { const was = await pxOf(db, old.c), x = await pxOf(db, int(f.c, 0, 99)); if (x && x !== was && (!old.hc || new RegExp(`^${was}\\d+$`).test(old.hc))) nh = ',hc=' + nextHc(x) } // نقلها لقسم تاني: تاخد كود القسم الجديد
       st = [bump(db), P(`UPDATE prods SET ${set}${nh},v=${V} WHERE id=?`, ...a, pid)]; if (old.img && ((img && img !== old.img) || f.del)) res.drop = old.img } }
+  // نفس التعديل أو المسح على قطع كتير: أوامر قليلة مهما كان العدد، عشان حد الخطة المجانية (50 أمر في الطلب)
+  else if (o.k === 'bulk') { need(u, 'owner', 'stock'); if (!Array.isArray(o.ids) || !o.ids.length || o.ids.length > 500) throw new E('اختار من قطعة لـ 500 قطعة'); const f = o.f || {}, ids = JSON.stringify([...new Set(o.ids.map(okId))]), IN = 'id IN (SELECT value FROM json_each(?))', set = [], a = [], S = (k, x) => { set.push(k + '=?'); a.push(x) };
+    const rows = (await P(`SELECT id,c,hc,img FROM prods WHERE del=0 AND ${IN} ORDER BY code`, ids).all()).results; if (!rows.length) return res; st = [bump(db)];
+    if (f.del) { st.push(P(`UPDATE prods SET del=1,v=${V} WHERE ${IN}`, ids)); res.drops = rows.map(r => r.img).filter(Boolean) }
+    else { if ('n' in f) S('n', str(f.n, 80)); if ('c' in f) S('c', int(f.c, 0, 99)); if ('cl' in f) S('cl', int(f.cl, 0, 2)); if ('p' in f) S('p', int(f.p, 1)); if ('cost' in f) S('cost', int(f.cost)); if ('ok' in f) S('ok', f.ok ? 1 : 0); if ('q' in f) { const q = int(f.q, 0, 99999); st.push(P(`INSERT INTO moves(pid,dq,why,u,ts) SELECT id,?-q,'تعديل جماعي',?,? FROM prods WHERE del=0 AND q<>? AND ${IN}`, q, u.name, Date.now(), q, ids)); S('q', q) }
+      if (!set.length) return res; st.push(P(`UPDATE prods SET ${set},v=${V} WHERE del=0 AND ${IN}`, ...a, ids));
+      if ('c' in f) { const x = await pxOf(db, int(f.c, 0, 99)), was = {}; for (const c of new Set(rows.map(r => r.c))) was[c] = await pxOf(db, c); const mv = rows.filter(r => x && r.c !== int(f.c, 0, 99) && was[r.c] !== x && (!r.hc || new RegExp(`^${was[r.c]}\\d+$`).test(r.hc))).map(r => r.id);
+        if (mv.length) st.push(P(`UPDATE prods SET hc=w.h FROM (SELECT value id,'${x}'||(key+1+(SELECT coalesce(max(CAST(substr(hc,${x.length + 1}) AS INTEGER)),0) FROM prods WHERE hc GLOB '${x}[0-9]*')) h FROM json_each(?)) w WHERE prods.id=w.id`, JSON.stringify(mv))) } } }
   else if (o.k === 'cat') { need(u, 'owner', 'stock'); const n = str(o.n, 30), get = async () => JSON.parse((await P(`SELECT x FROM meta WHERE k='cfg'`).first())?.x || '{}').cats || [], a = await get(); if (n.length < 2) throw new E('اكتب اسم القسم');
     if (a.some((x, i) => x === n && i !== o.i)) return { cats: a }; if (o.i == null && a.length >= 40) throw new E('وصلت لأقصى عدد أقسام');
     const i = o.i == null ? '#' : int(o.i, 0, a.length - 1);
@@ -180,6 +188,7 @@ async function op(env, u, o) {
   if (before) st = o.k === 'sale' ? [bump(db), ...o.it.map(x => P(`UPDATE prods SET q=q-?,v=${V} WHERE id=?`, x.q, x.id))] : [];
   try { await db.batch([P('INSERT INTO ops VALUES(?)', id), ...st]) } catch (e) { if (isDup(e)) return { dup: 1 }; if (isGuard(e)) throw new E('العملية اتسجلت قبل كده من جهاز آخر'); throw e }
   if (res.drop) await dropImg(env, res.drop);
+  if (res.drops?.length) await dropImgs(env, res.drops);
   return {};
 }
 const url = x => { x = str(x, 200); return /^https:\/\//.test(x) ? x : '' };
@@ -216,6 +225,8 @@ async function putImg(env, req) {
   if (r.meta.changes) await env.DB.prepare('INSERT INTO store VALUES(?,?,1) ON CONFLICT(n) DO UPDATE SET bytes=bytes+excluded.bytes,cnt=cnt+1').bind(i + 1, z).run();
   return { img: `${i + 1}-${b.id}` };
 }
+async function dropImgs(env, l) { const by = {}; for (const i of l) { const m = i.match(/^(\d+)-(.+)$/); if (m && env['IMG' + m[1]]) (by[m[1]] ||= []).push(m[2]) }
+  for (const [n, ids] of Object.entries(by)) { const r = (await env['IMG' + n].prepare('DELETE FROM pics WHERE id IN (SELECT value FROM json_each(?)) RETURNING z').bind(JSON.stringify(ids)).all()).results; if (r.length) await env.DB.prepare('UPDATE store SET bytes=bytes-?,cnt=cnt-? WHERE n=?').bind(r.reduce((a, x) => a + x.z, 0), r.length, +n).run() } }
 async function dropImg(env, img) { const [, n, id] = img.match(/^(\d+)-(.+)$/) || [], d = env['IMG' + n]; if (!d) return; const r = await d.prepare('DELETE FROM pics WHERE id=? RETURNING z').bind(id).first(); if (r) await env.DB.prepare('UPDATE store SET bytes=bytes-?,cnt=cnt-1 WHERE n=?').bind(r.z, +n).run() }
 async function getImg(env, path) {
   const m = path.match(/^\/i\/(\d+)-([\w-]{6,60})\.(s|l)$/), d = m && env['IMG' + m[1]]; if (!d) return new Response('', { status: 404, headers: H });
