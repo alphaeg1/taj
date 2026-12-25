@@ -1,5 +1,5 @@
 {
-"v": 27,
+"v": 28,
 "shell": 2,
 "setup": {
 "shell": 4,
@@ -9,17 +9,18 @@
 },
 "files": {
 "admin/admin.js": "fc32689057e646a0171f6fd5d0ecdbd9e43aa9cf33c4456863a210272d8afb63",
-"admin/admin.webmanifest": "40ce812267aef83f677f7247c1840581596a21dd573beb8f2ea08eabfb95b879",
-"admin/index.html": "7ffe300729b11ec136fe316b19f6cd47387db07c5d947699a6bfb2a1638f5026",
-"app.css": "fea9d28a9dd447f63bf0d090fb98264f56f91cd9a66b92b13f391cc645d737ee",
+"admin/admin.webmanifest": "697cdbad542a5e4eda77b20f31fe1cd9361d0430ab9f02f2e20e2f6c4be3f390",
+"admin/index.html": "ec7e4c928ec0a20d3748a87bd04c45e5be97dbb6a4aec4b0b83db4356d34568f",
+"app.css": "0343666745a89c312420ab9e602abdeaabd6f68b0a1561e6966054a315fed073",
 "config.js": "06bd1c9f298e9193cff64f8dc1a06839bf668e5cb985365845ad2857e30e0ab2",
-"core.js": "9c2eddb37345b4493c99afe87733926153046b203997ea36df1f56460cd6f09f",
+"core.js": "49ade590da8cd1552194450131fc424e90cbc303f6905a1ee92b29bbe8caf95a",
 "fonts/alex-ar.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
 "fonts/alex-la.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
 "fonts/ruqaa.woff2": "a2d18c431048642fd695211a9466364a3d7287942d701b4f21bce8969ed491ac",
-"icons/desk-180.png": "5f4a671b69d6f5326d472265df911ab6ae666f2a4a6bf49b4ff22ae64cda695c",
-"icons/desk-192.png": "65bb034e31dd7d99cfa17144f4e1833ce189a434a5b6fac98e42bb4aa4f3e1cc",
-"icons/desk-512.png": "018669e3669ffd1ba6540caf61d4add480a31087ce253e32c49c75d8fafc880c",
-"label.js": "19f0059452cafae3b8659251fd3a3257f0df2828fe46004429209dd71d6d5eef"
+"icons/desk-180.png": "f5202bce3c68a44ab95444c98e120e16c8cb030725e11192e16d31b07127aec3",
+"icons/desk-192.png": "996a7dd3b0e9bc970935707154ac56f09a7f3439c2515eca42ee84e9af42e7ae",
+"icons/desk-512.png": "e9a5c456444f33508deaf0d527fee4c07690992f07787e3088c8c7ef43eb9d1c",
+"icons/desk-wood.jpg": "93a7cb6efb3c47e7c4af44cb2a1dcf79b0b6a6e91cfe42f70a604dedcc0192bc",
+"label.js": "043db8514bdf00503898dfe24b3bf54f1345a174b646994bb36c21d4817d110b"
 }
 }
