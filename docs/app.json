@@ -1,5 +1,5 @@
 {
-"v": 28,
+"v": 29,
 "shell": 2,
 "setup": {
 "shell": 4,
@@ -11,9 +11,9 @@
 "admin/admin.js": "fc32689057e646a0171f6fd5d0ecdbd9e43aa9cf33c4456863a210272d8afb63",
 "admin/admin.webmanifest": "697cdbad542a5e4eda77b20f31fe1cd9361d0430ab9f02f2e20e2f6c4be3f390",
 "admin/index.html": "ec7e4c928ec0a20d3748a87bd04c45e5be97dbb6a4aec4b0b83db4356d34568f",
-"app.css": "0343666745a89c312420ab9e602abdeaabd6f68b0a1561e6966054a315fed073",
+"app.css": "e0bc90ba41e71038560b402e5f85a1b1a0ca9640a79bdc7baf7b78c9e60fc51f",
 "config.js": "06bd1c9f298e9193cff64f8dc1a06839bf668e5cb985365845ad2857e30e0ab2",
-"core.js": "49ade590da8cd1552194450131fc424e90cbc303f6905a1ee92b29bbe8caf95a",
+"core.js": "26a901c480dcaaba3f58f592035af46a3adabda698600d494ae2ddd9292e8b55",
 "fonts/alex-ar.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
 "fonts/alex-la.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
 "fonts/ruqaa.woff2": "a2d18c431048642fd695211a9466364a3d7287942d701b4f21bce8969ed491ac",
