@@ -1,5 +1,5 @@
 {
-"v": 34,
+"v": 35,
 "shell": 2,
 "setup": {
 "shell": 4,
@@ -8,12 +8,12 @@
 "size": 97685146
 },
 "files": {
-"admin/admin.js": "58f195be0aaec269334800ee6d1c2085ba20ca62815f58c1372dcec305f83bb5",
+"admin/admin.js": "99a1703546413d98174146c3e18d1c27deeebfd95a25a9e751d248fc8bbf74d7",
 "admin/admin.webmanifest": "295379f1dba7af2fa7ee17a99a8a09f4ffe6d6d64faa3612057cb459be49b333",
 "admin/index.html": "13179b541f7b672f797916b0f1a7b89d483b24752f53b434c906d8d8ad58cfdd",
-"app.css": "48a1afeec500b4ac44b446629d6536734c61c226f35ec793337edec8c9f24d31",
+"app.css": "f2948ace2a0c91cacddfc74b2ad9795ce25754edd15cc52adb43ad71a1742b7f",
 "config.js": "06bd1c9f298e9193cff64f8dc1a06839bf668e5cb985365845ad2857e30e0ab2",
-"core.js": "b3810499f31d90921de90cfa35ab99605d1779bf0d6a81b3a223a6f00012320f",
+"core.js": "ae03544628381b41a762ab060f2a7c350ed5a87603fbf7fdd254234cb6fe4a79",
 "fonts/alex-ar.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
 "fonts/alex-la.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
 "fonts/ruqaa.woff2": "a2d18c431048642fd695211a9466364a3d7287942d701b4f21bce8969ed491ac",

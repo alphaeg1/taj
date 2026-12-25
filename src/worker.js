@@ -37,7 +37,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS rl(k TEXT PRIMARY KEY, n INTEGER, exp INTEGER)`,
   `CREATE TABLE IF NOT EXISTS use(day TEXT PRIMARY KEY, n INTEGER)`,
 ];
-const ADD = [`ALTER TABLE prods ADD COLUMN bc TEXT DEFAULT ''`, `ALTER TABLE prods ADD COLUMN hc TEXT DEFAULT ''`, `ALTER TABLE prods ADD COLUMN cl INTEGER DEFAULT 0`, `ALTER TABLE sales ADD COLUMN rt TEXT DEFAULT '[]'`, `ALTER TABLE prods ADD COLUMN z INTEGER DEFAULT 0`, `CREATE INDEX IF NOT EXISTS orders_st ON orders(st)`, `CREATE INDEX IF NOT EXISTS prods_bc ON prods(bc)`, `CREATE INDEX IF NOT EXISTS prods_hc ON prods(hc)`];
+const ADD = [`ALTER TABLE prods ADD COLUMN op INTEGER DEFAULT 0`, `ALTER TABLE prods ADD COLUMN bc TEXT DEFAULT ''`, `ALTER TABLE prods ADD COLUMN hc TEXT DEFAULT ''`, `ALTER TABLE prods ADD COLUMN cl INTEGER DEFAULT 0`, `ALTER TABLE sales ADD COLUMN rt TEXT DEFAULT '[]'`, `ALTER TABLE prods ADD COLUMN z INTEGER DEFAULT 0`, `CREATE INDEX IF NOT EXISTS orders_st ON orders(st)`, `CREATE INDEX IF NOT EXISTS prods_bc ON prods(bc)`, `CREATE INDEX IF NOT EXISTS prods_hc ON prods(hc)`];
 const build = async env => { await env.DB.batch(SCHEMA.map(q => env.DB.prepare(q))); for (const q of ADD) await env.DB.prepare(q).run().catch(e => { if (!/duplicate column/i.test(e.message)) throw e }) }; // الجداول بتتعمل أول مرة بس
 
 // عدّاد الطلبات اليومي: بيتجمّع في الذاكرة ويتكتب كل 25 طلب
@@ -71,7 +71,7 @@ const isDup = e => /UNIQUE constraint failed: ops\.id/.test(e.message + (e.cause
 const isGuard = e => /constraint failed: (guard|x)/i.test(e.message + (e.cause?.message || ''));
 
 // الصف العام للعميل: من غير تكلفة ومن غير العدد الحقيقي فوق 9
-const PUB = `json_array(id,code,n,c,p,CASE WHEN ok=1 AND del=0 THEN max(0,min(q,9)) ELSE 0 END,img,cl,hc)`;
+const PUB = `json_array(id,code,n,c,p,CASE WHEN ok=1 AND del=0 THEN max(0,min(q,9)) ELSE 0 END,img,cl,hc,CASE WHEN op>p THEN op ELSE 0 END)`;
 async function cat(env, since) {
   const db = env.DB, q = () => db.batch([
     db.prepare(`SELECT x FROM meta WHERE k='cfg'`), db.prepare(`SELECT x FROM meta WHERE k='snapv'`),
@@ -157,15 +157,15 @@ async function op(env, u, o) {
     st = [bump(db), P(`INSERT INTO exp VALUES(?,?,?,?,?,?,${V})`, id, ts, day, str(o.t, 80), a, u.name), P('INSERT INTO daily VALUES(?,0,0,0,?) ON CONFLICT(day) DO UPDATE SET e=e+excluded.e', day, a)] }
   else if (o.k === 'adj') { need(u, 'owner', 'stock'); const dq = int(o.dq, -99999, 99999); st = [bump(db), P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, dq, okId(o.pid)), P('INSERT INTO moves(pid,dq,why,u,ts) VALUES(?,?,?,?,?)', o.pid, dq, str(o.why, 60), u.name, Date.now())] }
   else if (o.k === 'prod') { need(u, 'owner', 'stock'); const pid = okId(o.pid), f = o.f || {}, img = f.img == null ? null : (/^\d+-[\w-]{6,60}$/.test(f.img) ? f.img : ''), old = await P('SELECT img,c,hc FROM prods WHERE id=?', pid).first();
-    if (!old) st = [bump(db), P('UPDATE seq SET code=code+1'), P(`INSERT INTO prods(id,code,n,c,p,cost,q,img,ok,del,v,ts,cl,hc) VALUES(?,(SELECT code FROM seq),?,?,?,?,?,?,1,0,${V},?,?,${nextHc(await pxOf(db, int(f.c || 0, 0, 99)))})`, pid, str(f.n, 80), int(f.c || 0, 0, 99), int(f.p, 1), int(f.cost || 0), int(f.q || 0, 0, 99999), img || '', Date.now(), int(f.cl || 0, 0, 2))];
-    else { const set = [], a = []; const S = (k, x) => { set.push(k + '=?'); a.push(x) }; if ('n' in f) S('n', str(f.n, 80)); if ('c' in f) S('c', int(f.c, 0, 99)); if ('cl' in f) S('cl', int(f.cl, 0, 2)); if ('p' in f) S('p', int(f.p, 1)); if ('cost' in f) S('cost', int(f.cost)); if ('ok' in f) S('ok', f.ok ? 1 : 0); if (img) S('img', img); if ('del' in f) S('del', f.del ? 1 : 0); if (!set.length) return res;
+    if (!old) st = [bump(db), P('UPDATE seq SET code=code+1'), P(`INSERT INTO prods(id,code,n,c,p,cost,q,img,ok,del,v,ts,cl,op,hc) VALUES(?,(SELECT code FROM seq),?,?,?,?,?,?,1,0,${V},?,?,?,${nextHc(await pxOf(db, int(f.c || 0, 0, 99)))})`, pid, str(f.n, 80), int(f.c || 0, 0, 99), int(f.p, 1), int(f.cost || 0), int(f.q || 0, 0, 99999), img || '', Date.now(), int(f.cl || 0, 0, 2), int(f.op || 0))];
+    else { const set = [], a = []; const S = (k, x) => { set.push(k + '=?'); a.push(x) }; if ('n' in f) S('n', str(f.n, 80)); if ('c' in f) S('c', int(f.c, 0, 99)); if ('cl' in f) S('cl', int(f.cl, 0, 2)); if ('p' in f) S('p', int(f.p, 1)); if ('op' in f) S('op', int(f.op)); if ('cost' in f) S('cost', int(f.cost)); if ('ok' in f) S('ok', f.ok ? 1 : 0); if (img) S('img', img); if ('del' in f) S('del', f.del ? 1 : 0); if (!set.length) return res;
       let nh = ''; if ('c' in f && int(f.c, 0, 99) !== old.c) { const was = await pxOf(db, old.c), x = await pxOf(db, int(f.c, 0, 99)); if (x && x !== was && (!old.hc || new RegExp(`^${was}\\d+$`).test(old.hc))) nh = ',hc=' + nextHc(x) } // نقلها لقسم تاني: تاخد كود القسم الجديد
       st = [bump(db), P(`UPDATE prods SET ${set}${nh},v=${V} WHERE id=?`, ...a, pid)]; if (old.img && ((img && img !== old.img) || f.del)) res.drop = old.img } }
   // نفس التعديل أو المسح على قطع كتير: أوامر قليلة مهما كان العدد، عشان حد الخطة المجانية (50 أمر في الطلب)
   else if (o.k === 'bulk') { need(u, 'owner', 'stock'); if (!Array.isArray(o.ids) || !o.ids.length || o.ids.length > 500) throw new E('اختار من قطعة لـ 500 قطعة'); const f = o.f || {}, ids = JSON.stringify([...new Set(o.ids.map(okId))]), IN = 'id IN (SELECT value FROM json_each(?))', set = [], a = [], S = (k, x) => { set.push(k + '=?'); a.push(x) };
     const rows = (await P(`SELECT id,c,hc,img FROM prods WHERE del=0 AND ${IN} ORDER BY code`, ids).all()).results; if (!rows.length) return res; st = [bump(db)];
     if (f.del) { st.push(P(`UPDATE prods SET del=1,v=${V} WHERE ${IN}`, ids)); res.drops = rows.map(r => r.img).filter(Boolean) }
-    else { if ('n' in f) S('n', str(f.n, 80)); if ('c' in f) S('c', int(f.c, 0, 99)); if ('cl' in f) S('cl', int(f.cl, 0, 2)); if ('p' in f) S('p', int(f.p, 1)); if ('cost' in f) S('cost', int(f.cost)); if ('ok' in f) S('ok', f.ok ? 1 : 0); if ('q' in f) { const q = int(f.q, 0, 99999); st.push(P(`INSERT INTO moves(pid,dq,why,u,ts) SELECT id,?-q,'تعديل جماعي',?,? FROM prods WHERE del=0 AND q<>? AND ${IN}`, q, u.name, Date.now(), q, ids)); S('q', q) }
+    else { if ('n' in f) S('n', str(f.n, 80)); if ('c' in f) S('c', int(f.c, 0, 99)); if ('cl' in f) S('cl', int(f.cl, 0, 2)); if ('p' in f) S('p', int(f.p, 1)); if ('op' in f) S('op', int(f.op)); if ('cost' in f) S('cost', int(f.cost)); if ('ok' in f) S('ok', f.ok ? 1 : 0); if ('q' in f) { const q = int(f.q, 0, 99999); st.push(P(`INSERT INTO moves(pid,dq,why,u,ts) SELECT id,?-q,'تعديل جماعي',?,? FROM prods WHERE del=0 AND q<>? AND ${IN}`, q, u.name, Date.now(), q, ids)); S('q', q) }
       if (!set.length) return res; st.push(P(`UPDATE prods SET ${set},v=${V} WHERE del=0 AND ${IN}`, ...a, ids));
       if ('c' in f) { const x = await pxOf(db, int(f.c, 0, 99)), was = {}; for (const c of new Set(rows.map(r => r.c))) was[c] = await pxOf(db, c); const mv = rows.filter(r => x && r.c !== int(f.c, 0, 99) && was[r.c] !== x && (!r.hc || new RegExp(`^${was[r.c]}\\d+$`).test(r.hc))).map(r => r.id);
         if (mv.length) st.push(P(`UPDATE prods SET hc=w.h FROM (SELECT value id,'${x}'||(key+1+(SELECT coalesce(max(CAST(substr(hc,${x.length + 1}) AS INTEGER)),0) FROM prods WHERE hc GLOB '${x}[0-9]*')) h FROM json_each(?)) w WHERE prods.id=w.id`, JSON.stringify(mv))) } } }
@@ -236,7 +236,7 @@ async function getImg(env, path) {
 
 async function sync(env, u, v) {
   const db = env.DB, L = 1000, own = u.role !== 'cashier', y = dayOf(Date.now() - 864e5), money = u.role !== 'stock';
-  const r = await db.batch([db.prepare('SELECT v FROM seq'), db.prepare(`SELECT id,code,n,c,p,${own ? 'cost' : '0'} cost,q,img,ok,del,v,bc,hc,cl FROM prods WHERE v>? ORDER BY v LIMIT ${L}`).bind(v), db.prepare(`SELECT (SELECT x FROM meta WHERE k='cfg') x,(SELECT x FROM meta WHERE k='ep') ep`),
+  const r = await db.batch([db.prepare('SELECT v FROM seq'), db.prepare(`SELECT id,code,n,c,p,${own ? 'cost' : '0'} cost,q,img,ok,del,v,bc,hc,cl,op FROM prods WHERE v>? ORDER BY v LIMIT ${L}`).bind(v), db.prepare(`SELECT (SELECT x FROM meta WHERE k='cfg') x,(SELECT x FROM meta WHERE k='ep') ep`),
     ...(money ? [db.prepare(`SELECT * FROM orders WHERE v>? AND (st BETWEEN 0 AND 2 OR ts>?)`).bind(v, Date.now() - 7 * 864e5), db.prepare('SELECT id,no,ts,it,t,d,pay,src,ph,u,void,v,rt FROM sales WHERE v>? AND ts>?').bind(v, Date.now() - 3 * 864e5), db.prepare('SELECT * FROM exp WHERE v>? AND ts>?').bind(v, Date.now() - 3 * 864e5)] : [])]);
   let p = r[1].results, to = r[0].results[0].v, more = false;
   if (p.length === L) { const last = p[L - 1].v, cut = p.filter(x => x.v < last); if (cut.length) p = cut; more = true; to = p[p.length - 1].v }
