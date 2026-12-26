@@ -130,14 +130,15 @@ html[data-app=site] .shop .ft .soc{gap:11px}html[data-app=site] .shop .ft .soc a
 
 /* ===== عرض القطع: كل الصور بنفس المقاس، وظاهرة على طول ===== */
 .fx .it .ph>img{animation:none}.shop .it .ph img{width:100%;height:100%;object-fit:cover}
-/* ===== إطار المجوهرات (tools/jewel.py) ===== */
-.shop .cab .arc{position:absolute;left:-11.33%;top:-10.7%;width:122.67%;height:114.88%;right:auto;bottom:auto;background:url(icons/jewel-arch.webp) 0 0/100% 100%}.shop .cab .led{opacity:0}.shop .hw{padding-top:54px}
+/* ===== إطار الدهب (tools/jewel.py) ===== */
+.shop .cab .arc{position:absolute;left:-11.33%;top:-14.42%;width:122.67%;height:118.6%;right:auto;bottom:auto;background:url(icons/frame-gold.webp) 0 0/100% 100%}.shop .cab .led{opacity:0}.shop .hw{padding-top:54px}
 html[data-app=site] .shop .hero{padding-bottom:2px}html[data-app=site] .shop .hero::after{height:2px;background:var(--il)}
-/* ===== الدخلة والنقلة: الألماظة ===== */
-#in,#dr{position:fixed;inset:0;overflow:hidden;display:none}#in{z-index:30}#dr{z-index:4}.intro #in{display:block}.vl{position:absolute;inset:0;background:var(--ib)}
-#in canvas,#dr canvas{position:absolute;left:50%;top:41%;width:min(74vw,340px);aspect-ratio:1;margin:calc(min(74vw,340px)/-2) 0 0 calc(min(74vw,340px)/-2);opacity:0}#dr canvas{top:46%}
-#in b{position:absolute;left:50%;top:calc(41% + min(30vw,140px));height:min(27vw,130px);aspect-ratio:333/360;translate:-50% 0;background:url(icons/taj-gold.webp) 50%/contain no-repeat;clip-path:inset(0 0 0 100%)}#in span{position:absolute;inset:calc(41% + min(30vw,140px) + min(27vw,130px) + 14px) 0 auto;text-align:center;font:300 16px/1.6 Alexandria,sans-serif;color:#e6d3a3;opacity:0}
-.gs{position:absolute;width:64px;height:64px;margin:-32px;background:#fff;clip-path:polygon(50% 0,52.5% 47.5%,100% 50%,52.5% 52.5%,50% 100%,47.5% 52.5%,0 50%,47.5% 47.5%)}
+/* ===== الدخلة: علبة المجوهرات. والأقسام: باب من نفس الخشب ===== */
+#in,#dr{position:fixed;inset:0;overflow:hidden;display:none}#in{z-index:30;background:var(--ib);--bw:min(84vw,400px,58vh)}#dr{z-index:4}.intro #in{display:block}
+#in canvas{position:absolute;left:50%;top:40%;width:var(--bw);aspect-ratio:380/448;margin:calc(var(--bw)*-.588) 0 0 calc(var(--bw)/-2);opacity:0}
+#in b{position:absolute;left:50%;top:calc(40% + var(--bw)*.53);height:calc(var(--bw)*.3);aspect-ratio:333/360;translate:-50% 0;background:url(icons/taj-gold.webp) 50%/contain no-repeat;clip-path:inset(0 0 0 100%)}#in span{position:absolute;inset:calc(40% + var(--bw)*.86) 0 auto;text-align:center;font:300 16px/1.6 Alexandria,sans-serif;color:#e6d3a3;opacity:0}
+#dr i{position:absolute;top:50%;height:max(100%,193vw);translate:0 -50%;width:50.05%}#dr i::before{content:'';position:absolute;inset:0;background:#5a1a10 url(icons/leaf.webp) 100% 50%/auto 100% repeat-x}#dr .ga{left:0}#dr .gb{right:0}#dr .gb::before{transform:scaleX(-1)}@media(min-width:760px){#dr i{height:100%}}
+#dr b{position:absolute;left:50%;top:46%;width:148px;height:148px;margin:-74px;border-radius:50%;background:#1a0705;border:2px solid #d9b060;outline:1px solid #d9b06088;outline-offset:-10px;display:grid;place-items:center}#dr u{width:72px;height:78px;background:url(icons/taj-gold.webp) 50%/contain no-repeat}
 /* ===== ظهور القطعة: كارت بيلف ناحيتك من الضلمة للنور، ولمعة تعدّي عليه. الصورة عمرها ما بتستخبى ===== */
 .shop .tray,.shop .rail{overflow-x:clip}.shop .rail{overflow-x:auto}.shop .it .ph{overflow:hidden}.shop .it .ph::after{content:'';position:absolute;inset:0;background:#0b0605;opacity:0;pointer-events:none}.shop .it .ph::before{content:'';position:absolute;z-index:1;inset:-30% auto -30% 0;width:26%;background:#fff;opacity:0;transform:translateX(-220%) rotate(18deg);pointer-events:none}
 .fx .it{--sx:1}.fx .tray .it:nth-child(2n){--sx:-1}.fx .it:not(.in) .sl{transform:perspective(800px) translateY(74px) rotateY(calc(var(--sx)*38deg)) rotateX(-16deg) scale(.8)}.fx .it:not(.in) .ph::after{opacity:.72}.fx .it:not(.in) .plus{opacity:0}
@@ -148,3 +149,4 @@ html[data-app=site] .shop .hero{padding-bottom:2px}html[data-app=site] .shop .he
 .shop .hd1{gap:10px}.shop .hd1 .lgo{transform:translateY(-10px);margin-inline-end:4px}.shop .hd1 .md{flex:none;width:40px;padding:0;display:grid;place-items:center}.clb i{width:24px;height:24px;border-radius:50%;border:2px solid var(--barG);background:conic-gradient(#c8a867 0 25%,#6c1a29 0 50%,#182c55 0 75%,#efe9e2 0)}
 .shop .ht h1{font-size:clamp(25px,7.1vw,58px)}@media(max-width:759px){.shop .hw{grid-template-columns:1fr 1fr;gap:24px;padding-inline:18px 24px}}
 @keyframes pop{0%{transform:scale(0) rotate(-90deg)}70%{transform:scale(1.15)}}
+.shop .hw{padding-top:66px}

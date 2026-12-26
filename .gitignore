@@ -4,3 +4,4 @@ node_modules
 desktop/ui
 desktop/dist
 desktop/node_modules
+__pycache__/
