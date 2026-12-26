@@ -24,7 +24,7 @@ const cd=p=>p.hc||p.code; // الكود الظاهر: حرف القسم ورقم
 const CLR=['Gold','Silver'],opt=x=>[x.cl,x.sz&&'مقاس '+x.sz].filter(Boolean).join('، ');
 const PAY=['كاش','فيزا','إنستاباي','اتصالات كاش'],ST=['جديد','يُجهَّز','خرج للتوصيل','تم التسليم'],stName=o=>o.st<0?'ملغي':o.st===2&&!o.ship?'جاهز للاستلام':ST[o.st];
 const ls={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem('taj-'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('taj-'+k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem('taj-'+k)}catch{}}};
-const VER=37,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
+const VER=38,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
 const DESK=window.tajDesk||null;
 const API=()=>ls.get('api')||(window.TAJ||{}).api||(/^https?:$/.test(location.protocol)&&!location.hostname.endsWith('github.io')?location.origin:'');
 const pic=(p,z='s')=>p.img?`<img src="${API()}/i/${esc(p.img)}.${z}" alt="" loading="lazy" decoding="async">`:p.blob?`<img src="${p.blob}" alt="">`:'<span class="noimg"></span>';
