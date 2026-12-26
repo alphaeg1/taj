@@ -3,7 +3,7 @@ const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelecto
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=n=>Math.round(n||0).toLocaleString('en-US'),egp=n=>num(n)+' ج';
 // السعر قبل الخصم: بيظهر مشطوب بس لو أكبر من سعر البيع
-const off=p=>p.op>p.p?Math.max(1,Math.round((1-p.p/p.op)*100)):0,was=p=>off(p)?`<span class="was">بدل <s>${egp(p.op)}</s></span>`:'',prc=p=>egp(p.p)+(off(p)?' '+was(p):''),opOf=(o,p)=>{const v=int(o);if(v&&v<=p)throw Error('السعر قبل الخصم لازم يكون أكبر من سعر البيع');return v};
+const pctP=(p,x)=>Math.max(1,Math.round(p*(100-x)/100)),off=p=>p.op>p.p?Math.min(99,Math.max(1,Math.round((1-p.p/p.op)*100))):0,was=p=>off(p)?`<span class="was">بدل <s>${egp(p.op)}</s></span>`:'',prc=p=>egp(p.p)+(off(p)?' '+was(p):''),opOf=(o,p)=>{const v=int(o);if(v&&v<=p)throw Error('السعر قبل الخصم لازم يكون أكبر من سعر البيع');return v};
 const uid=()=>[...crypto.getRandomValues(new Uint8Array(12))].map(x=>x.toString(16).padStart(2,'0')).join('');
 const norm=s=>String(s??'').trim().toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 const int=(s,d=0)=>{const n=parseInt(norm(s).replace(/[^0-9]/g,''),10);return Number.isFinite(n)?n:d};
@@ -24,7 +24,7 @@ const cd=p=>p.hc||p.code; // الكود الظاهر: حرف القسم ورقم
 const CLR=['Gold','Silver'],opt=x=>[x.cl,x.sz&&'مقاس '+x.sz].filter(Boolean).join('، ');
 const PAY=['كاش','فيزا','إنستاباي','اتصالات كاش'],ST=['جديد','يُجهَّز','خرج للتوصيل','تم التسليم'],stName=o=>o.st<0?'ملغي':o.st===2&&!o.ship?'جاهز للاستلام':ST[o.st];
 const ls={get:(k,d=null)=>{try{return JSON.parse(localStorage.getItem('taj-'+k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('taj-'+k,JSON.stringify(v))}catch{}},del:k=>{try{localStorage.removeItem('taj-'+k)}catch{}}};
-const VER=36,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
+const VER=37,verS=(VER/10).toFixed(1); // رقم النسخة: زوّده مع كل تحديث
 const DESK=window.tajDesk||null;
 const API=()=>ls.get('api')||(window.TAJ||{}).api||(/^https?:$/.test(location.protocol)&&!location.hostname.endsWith('github.io')?location.origin:'');
 const pic=(p,z='s')=>p.img?`<img src="${API()}/i/${esc(p.img)}.${z}" alt="" loading="lazy" decoding="async">`:p.blob?`<img src="${p.blob}" alt="">`:'<span class="noimg"></span>';
@@ -50,7 +50,7 @@ function applyRet(s,r,ts){const it=s.it.map(x=>({...x})),back=[];for(const y of 
 const applyVoid=(s,ts)=>s.void?s:{...s,void:1,rt:[...(s.rt||[]),{ts,a:s.t,all:1,u:D.me?.name}]};
 function calc(){pend=new Map;const S=new Map,cur=i=>S.get(i)||D.s.get(i)||D.q.find(x=>x.o.id===i)?.o;const a=(i,n)=>pend.set(i,(pend.get(i)||0)+n);for(const{o}of D.q){if(o.k==='sale')o.it.forEach(x=>a(x.id,-x.q));if(o.k==='adj')a(o.pid,o.dq);if(o.k==='void')cur(o.sale)?.it.forEach(x=>a(x.id,x.q));if(o.k==='ret'){const s=cur(o.sale);if(s){S.set(o.sale,applyRet(s,o.r,o.ts));o.r.forEach(x=>a(x.id,x.q))}}if(o.k==='ost'&&o.st===-1)D.o.get(o.oid)?.it.forEach(x=>a(x.id,x.q))}}
 const qty=p=>p.q+(pend.get(p.id)||0);
-const products=()=>{const m=new Map(D.p);for(const{o,blob}of D.q)if(o.k==='prod'){const b=m.get(o.pid)||{id:o.pid,code:'—',n:'',c:0,p:0,cost:0,q:0,img:'',ok:1,del:0,v:9e15,bc:'',hc:''};m.set(o.pid,{...b,...o.f,...(blob?{img:'',blob}:{})})}for(const{o}of D.q)if(o.k==='bulk')for(const i of o.ids)if(m.has(i))m.set(i,{...m.get(i),...o.f});for(const{o}of D.q)if(o.k==='codes'&&m.has(o.pid))m.set(o.pid,{...m.get(o.pid),bc:o.bc,hc:o.hc});return[...m.values()].filter(p=>!p.del).sort((a,b)=>b.v-a.v||b.code-a.code)};
+const products=()=>{const m=new Map(D.p);for(const{o,blob}of D.q)if(o.k==='prod'){const b=m.get(o.pid)||{id:o.pid,code:'—',n:'',c:0,p:0,cost:0,q:0,img:'',ok:1,del:0,v:9e15,bc:'',hc:''};m.set(o.pid,{...b,...o.f,...(blob?{img:'',blob}:{})})}for(const{o}of D.q)if(o.k==='bulk')for(const i of o.ids)if(m.has(i)){const b=m.get(i);m.set(i,o.f.pct?{...b,bp:b.bp||b.p,op:b.op>b.p?b.op:b.p,p:pctP(b.p,o.f.pct)}:o.f.unp?(b.bp?{...b,p:b.bp,op:0,bp:0}:b):{...b,...o.f})}for(const{o}of D.q)if(o.k==='codes'&&m.has(o.pid))m.set(o.pid,{...m.get(o.pid),bc:o.bc,hc:o.hc});return[...m.values()].filter(p=>!p.del).sort((a,b)=>b.v-a.v||b.code-a.code)};
 const prod=i=>{const p=D.p.get(i);if(p&&!D.q.some(x=>x.o.pid===i&&(x.o.k==='prod'||x.o.k==='codes')||x.o.k==='bulk'&&x.o.ids.includes(i)))return p;return products().find(p=>p.id===i)};
 const sales=()=>{const V=D.q.filter(x=>x.o.k==='void'||x.o.k==='ret').map(x=>x.o),l=[...D.s.values()];for(const{o}of D.q)if(o.k==='sale'&&!D.s.has(o.id))l.push({...o,t:o.t,u:D.me?.name,src:0,void:0,wait:1});return l.map(s=>V.reduce((s,o)=>o.sale!==s.id?s:o.k==='void'?applyVoid(s,o.ts):applyRet(s,o.r,o.ts),s)).sort((a,b)=>b.ts-a.ts)};
 const exps=()=>[...D.e.values(),...D.q.filter(x=>x.o.k==='exp'&&!D.e.has(x.o.id)).map(x=>({...x.o,wait:1}))].sort((a,b)=>b.ts-a.ts);
