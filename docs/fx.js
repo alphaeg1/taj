@@ -51,3 +51,4 @@ setInterval(()=>{if(document.hidden||!fx()||!$('#sheet').hidden)return;const l=$
 setInterval(()=>{const p=$('#hero .mn .ph');if(document.hidden||!fx()||!p)return;const g=document.createElement('i');g.className='gl';p.append(g);g.animate([{transform:'translateX(-120%) skewX(-18deg)'},{transform:'translateX(420%) skewX(-18deg)'}],{duration:1000,easing:'ease-in-out'}).onfinish=()=>g.remove()},4300);
 $('#in')?.addEventListener('click',()=>HT.classList.remove('intro'));
 fxScan();
+try{if(sessionStorage.tajP){const e=document.createElement('script');e.src='pick.js?'+Date.now();document.body.append(e)}}catch{}
