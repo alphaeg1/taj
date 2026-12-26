@@ -87,8 +87,8 @@ def gband(C,s,u,ex,ey,L,hw):
     for o,w in((-.86,.20),(.88,.24)):
         v=u-o*hw;W=hw*w;g=W*1.7;ph=(s+v*1.1)/g;f=ph-np.floor(ph)-.5;q=np.clip(v/W,-1,1);nn=np.sqrt(1-q*q*.95);C.put((np.abs(v)<W)&m,gold(ex*q+tx*f*1.25*nn,ey*q+ty*f*1.25*nn,nn*np.sqrt(np.clip(1-(f*1.25)**2,.1,1))))
 def head(C,cx,cy,z):
-    """التاج الدهب فوق القوس (من tools/box.c)"""
-    t=cv2.imread('/tmp/crown.png',-1).astype(np.float32)/255;w=int(66*z*C.k);h=int(w*t.shape[0]/t.shape[1]);t=cv2.resize(t,(w,h),interpolation=cv2.INTER_AREA);y=int((cy+7*z)*C.k)-h;x=int(cx*C.k)-w//2;a=t[...,3]>.5
+    """التاج الدهب فوق القوس """
+    t=cv2.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)),'crown.png'),-1).astype(np.float32)/255;w=int(66*z*C.k);h=int(w*t.shape[0]/t.shape[1]);t=cv2.resize(t,(w,h),interpolation=cv2.INTER_AREA);y=int((cy+7*z)*C.k)-h;x=int(cx*C.k)-w//2;a=t[...,3]>.5
     v=C.c[y:y+h,x:x+w];v[a]=t[...,2::-1][a];C.a[y:y+h,x:x+w]|=a
 def door(name='leaf.webp',W=260,H=1000,k=2,ss=2):
     """ضلفة ماهوجني محمر بحلية دهب واحدة. اليمين مرايتها"""

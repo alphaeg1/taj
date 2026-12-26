@@ -1,4 +1,4 @@
-// علبة المجوهرات: خشب ماهوجني محمر بحليات دهب، بتتفتح ويطلع منها تاج دهب. gcc -O3 -march=native -ffast-math -fopenmp
+// علبة المجوهرات: خشب ماهوجني محمر بحليات دهب، بتتفتح ويطلع منها كلمة تاج ومجوهرات دهب. gcc -O3 -march=native -ffast-math -fopenmp
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
@@ -18,15 +18,23 @@ static inline float bx(float e,float y,float y0,float y1){float h=mx(y0-y,y-y1);
 #define M(d,m)if((d)<b){b=d;*mat=m;}
 // 1 خشب 2 دهب 3 مخمل
 static inline V lidp(V p){float y=p.y-.9f,z=p.z+.75f;return v3(p.x,y*CT-z*ST,y*ST+z*CT);}
-static float crown(V p){float X=p.x*CCA-p.z*SCA,Z=p.x*SCA+p.z*CCA,y=p.y-CY;float r0=sqrtf(X*X+Z*Z);float bd=mx(fabsf(y-.30f)-.42f,r0-.72f);if(bd>.12f)return bd;
- float R=.50f+.13f*cl(y,0,.7f)*cl(y,0,.7f)*2.f+.03f*y,a=atan2f(Z,X);float b=1e9f;
- float t=r0-R;b=bx(fabsf(t)-.020f,y,0,.17f);
- for(int k=0;k<2;k++){float yy=k?.175f:-.005f;b=mn(b,sqrtf(t*t+(y-yy)*(y-yy))-.036f);}
- {float s=6.2831853f/40,q=a-floorf(a/s+.5f)*s;float u=q*R;b=mn(b,sqrtf(u*u+(t-.02f)*(t-.02f)+(y-.085f)*(y-.085f))-.027f);}
- for(int k=0;k<2;k++){float s=6.2831853f/8,o=k*s*.5f,q=a-o;q-=floorf(q/s+.5f)*s;float u=fabsf(q*R),H=k?.40f:.60f,W=k?.10f:.155f;float f=cl((y-.17f)/(H-.17f),0,1);float w=W*powf(1-f,1.55f)+.012f;float d=mx((u-w)*.78f,mx(.15f-y,y-H));d=mx(d,fabsf(t)-.017f);b=mn(b,d);
-  float br=k?.040f:.056f;b=mn(b,sqrtf(u*u+t*t+(y-H-br*.5f)*(y-H-br*.5f))-br);
-  if(!k){float e=sqrtf(u*u+(y-.29f)*(y-.29f)*.55f+(t-.02f)*(t-.02f)*3.f)-.042f;b=mn(b,e);}}
- return b*.8f;}
+// كلمة «تاج» مجسّمة: المسافة من حرف الكلمة محسوبة في tools/box.py
+#define GN 512
+static float G[GN*GN],GS;static float FA;
+static float word(V p){float X=p.x*CCA-(p.z-.12f)*SCA,Z=p.x*SCA+(p.z-.12f)*CCA,Y=p.y-CY;const float K=1.10f;
+ float ox=mx(fabsf(X)-.62f,0),oy=mx(fabsf(Y)-.66f,0),oz=mx(fabsf(Z)-.14f,0);float o=sqrtf(ox*ox+oy*oy+oz*oz);if(o>.12f)return o;
+ float u=cl((X/K*GS+.5f)*GN-.5f,0,GN-1.01f),v=cl((.5f-Y/K*GS)*GN-.5f,0,GN-1.01f);int i=u,j=v;float a=u-i,b=v-j;float d=((G[j*GN+i]*(1-a)+G[j*GN+i+1]*a)*(1-b)+(G[j*GN+GN+i]*(1-a)+G[j*GN+GN+i+1]*a)*b)*K+o;
+ float h=.045f+.058f*sqrtf(cl(-d/.062f,0,1));float w=fabsf(Z)-h;float q=mn(mx(d,w),0)+sqrtf(mx(d,0)*mx(d,0)+mx(w,0)*mx(w,0))-.006f;return q*.62f;}
+// مجوهرات بتطلع مع الكلمة: 0 غويشة 1 دبلة 2 سلسلة خرز 3 عملة
+#define NJ 9
+static const float JJ[NJ][7]={{-.86f,1.98f,.25f,0,.21f,.9f,.3f},{.88f,2.12f,.15f,2,.23f,.7f,-.5f},{-.98f,1.42f,.42f,2,.17f,.5f,.7f},{.98f,1.52f,.40f,0,.17f,1.0f,-.4f},{-.60f,2.50f,.05f,1,.115f,.6f,.5f},{.56f,2.58f,.05f,3,.115f,1.2f,-.3f},{-.70f,1.22f,.55f,3,.10f,1.1f,.4f},{.68f,1.18f,.55f,1,.105f,.8f,-.6f},{.0f,2.72f,-.1f,0,.13f,.8f,.2f}};
+static V JP[NJ],JN[NJ],JT[NJ],JB[NJ];
+static float jew(V p){float b=1e9f;for(int i=0;i<NJ;i++){V q=sub(p,JP[i]);float R=JJ[i][4],l=len(q)-R-.06f;if(l>.1f){b=mn(b,l);continue;}float h=dot(q,JN[i]),x=dot(q,JT[i]),z=dot(q,JB[i]),r=sqrtf(x*x+z*z),d;int k=JJ[i][3];
+  if(k==0){float e=(fabsf(h)-.022f);d=bx(fabsf(r-R)-.004f,h,-.03f,.03f)-.012f;float a=sqrtf((r-R-.01f)*(r-R-.01f)+e*e*0+ (fabsf(h)-.036f)*(fabsf(h)-.036f))-.014f;d=mn(d,a);}
+  else if(k==1){d=sqrtf((r-R)*(r-R)+h*h*.6f)-.021f;float y=x-R-.02f;d=mn(d,sqrtf(y*y+z*z+h*h)-.044f);}
+  else if(k==2){float n=26,s=6.2831853f/n,a=atan2f(z,x);a-=floorf(a/s+.5f)*s;d=sqrtf((r*cosf(a)-R)*(r*cosf(a)-R)+r*r*sinf(a)*sinf(a)+h*h)-R*.105f;}
+  else{d=bx(r-R+.008f,h,-.012f,.012f)-.008f;float a=sqrtf((r-R*.93f)*(r-R*.93f)+(fabsf(h)-.02f)*(fabsf(h)-.02f))-.012f;float c=sqrtf((r-R*.45f)*(r-R*.45f)+(fabsf(h)-.02f)*(fabsf(h)-.02f))-.008f;d=mn(d,mn(a,c));}
+  b=mn(b,d);}return b*.85f;}
 static float map(V p,int*mat){float b=1e9f;*mat=0;float e=rr(p.x,p.z,1.1f,.75f,.09f);
  float g=bx(e,p.y,-.12f,.95f);
  if(g<.25f){float o=bx(e+.03f,p.y,.03f,.87f)-.03f;float in=smax(e+.10f,.13f-p.y,.05f);float d=mx(o,-in);int m=(e<-.085f&&p.y>.1f)?3:1;M(d,m);
@@ -40,7 +48,7 @@ static float map(V p,int*mat){float b=1e9f;*mat=0;float e=rr(p.x,p.z,1.1f,.75f,.
   a=sqrtf((e2+.02f)*(e2+.02f)+(q.y-.21f)*(q.y-.21f))-.014f;M(a,2);
   V c=v3(q.x,q.y+.02f,q.z-1.52f);float r=sqrtf(c.x*c.x+c.y*c.y);a=bx(r-.115f,c.z,-.03f,.03f)-.012f;M(a,2);a=sqrtf((r-.10f)*(r-.10f)+(c.z-.045f)*(c.z-.045f))-.016f;M(a,2);a=sqrtf(c.x*c.x+c.y*c.y+(c.z-.03f)*(c.z-.03f))-.05f;M(a,2);
  }else M(g-.1f,1);
- if(CV>0){float d=crown(p);M(d,2);}
+ if(CV>0){float d=word(p);M(d,2);if(CV<2){d=jew(p);M(d,2);}}
  return b;}
 static V env(V d){float s=.05f+.16f*ss(-.5f,.9f,d.y);float a=0;
  a+=2.5f*ss(.50f,.72f,dot(d,nrm(v3(-.55f,.75f,.45f))))*ss(-1,.2f,d.y);           // لوحة فوق شمال
@@ -65,12 +73,14 @@ static V shade(V o,V d,int dep,float*al){int m;float t=march(o,d,dep?.02f:3.2f,1
  // حلية دهب مطعّمة في الوش
  if(p.z>.73f&&p.y<.88f&&n.z>.8f){float e=rr(p.x,p.y-.47f,.93f,.27f,.06f);if(fabsf(e)<.011f||fabsf(e+.045f)<.0045f){V E=env(r);return add(mul(mm(E,v3(1,.72f,.34f)),.75f),v3(.20f,.115f,.035f));}}
  float a;V R=dep<1?shade(add(p,mul(n,.01f)),r,2,&a):env(r);float f=.045f+.955f*powf(1-c,5);return add(add(mul(b,df*ao*1.25f),mul(mm(b,W),wg*1.2f)),mul(R,f*.8f));}
-int main(int c,char**v){int WW=atoi(v[1]),HH=atoi(v[2]),F0=atoi(v[3]),F1=atoi(v[4]),F=atoi(v[5]),Q=atoi(v[6]);int only=c>7;float*B=malloc(WW*HH*16);
+int main(int c,char**v){int WW=atoi(v[1]),HH=atoi(v[2]),F0=atoi(v[3]),F1=atoi(v[4]),F=atoi(v[5]),Q=atoi(v[6]);int only=c>7;float*B=malloc(WW*HH*16);{FILE*g=fopen("/tmp/word.sdf","rb");fread(&GS,4,1,g);fread(G,4,GN*GN,g);fclose(g);}
  for(int i=0;i<NP;i++){float a=hs(i+1.3f)*6.283f,r=sqrtf(hs(i*3.1f+7));float x=cosf(a)*r*.86f,z=sinf(a)*r*.50f;float hgt=.50f+.20f*(1-r*r);PK[i]=i%4==0?1:i%4==3?0:2;PR[i]=PK[i]==0?.065f+.02f*hs(i+9):PK[i]==1?.17f+.05f*hs(i+4):.135f;PP[i]=v3(x,hgt+.05f*hs(i*2.7f),z);PN[i]=nrm(v3((hs(i*5.1f)-.5f)*1.5f,1,(hs(i*6.3f)-.35f)*1.7f));}
- for(int fr=F0;fr<F1;fr++){float t=(float)fr/(F-1);float o=ss(.10f,.62f,t);TH=o*108*M_PI/180;CT=cosf(TH);ST=sinf(TH);GLOW=1.15f*ss(.12f,.45f,t);float u=ss(.36f,1.f,t);CY=.32f+1.62f*u;CV=t>.2f;CA=.35f+1.25f*u+.2f*t;if(only){TH=0;CT=1;ST=0;GLOW=.1f;CY=1.45f;CA=.39f;CV=1;}CCA=cosf(CA);SCA=sinf(CA);
-  V ro=v3(0,3.05f,7.4f),ta=v3(0,1.14f,0),f=nrm(sub(ta,ro)),rt=v3(1,0,0),up=v3(0,-f.z,f.y);up=v3(0,-f.z,f.y);if(up.y<0)up=mul(up,-1);float zf=4.75f;
+ for(int fr=F0;fr<F1;fr++){float t=(float)fr/(F-1);float o=ss(.10f,.62f,t);TH=o*108*M_PI/180;CT=cosf(TH);ST=sinf(TH);GLOW=1.15f*ss(.12f,.45f,t);float u=ss(.30f,.92f,t);CY=.18f+1.66f*u;CV=t>.16f;CA=-1.15f*(1-ss(.34f,1.f,t));if(only){TH=108*M_PI/180;CT=cosf(TH);ST=sinf(TH);CV=2;CA=0;}
+  for(int i=0;i<NJ;i++){float k=ss(.34f+.028f*i,.80f+.022f*i,t),e=1-k;V T=v3(JJ[i][0],JJ[i][1],JJ[i][2]);JP[i]=v3(T.x*(.55f+.45f*k),.34f+(T.y-.34f)*k,T.z*k+.1f*e);float a1=JJ[i][5]+2.6f*e+.5f*t,a2=JJ[i][6]-1.9f*e+.45f*t;JN[i]=nrm(v3(sinf(a2),cosf(a1),sinf(a1)*cosf(a2)));JT[i]=nrm(sub(v3(1,0,0),mul(JN[i],JN[i].x)));V n=JN[i],q=JT[i];JB[i]=v3(n.y*q.z-n.z*q.y,n.z*q.x-n.x*q.z,n.x*q.y-n.y*q.x);}
+  CCA=cosf(CA);SCA=sinf(CA);
+  V ro=v3(0,3.05f,7.4f),ta=v3(0,1.22f,0),f=nrm(sub(ta,ro)),rt=v3(1,0,0),up=v3(0,-f.z,f.y);up=v3(0,-f.z,f.y);if(up.y<0)up=mul(up,-1);float zf=4.55f;
   #pragma omp parallel for schedule(dynamic,2)
-  for(int y=0;y<HH;y++)for(int x=0;x<WW;x++){V s=v3(0,0,0);float A=0;for(int k=0;k<Q*Q;k++){float px=((x+(k%Q+.5f)/Q)/WW*2-1),py=-((y+(k/Q+.5f)/Q)/HH*2-1)*HH/WW;V d=nrm(add(add(mul(f,zf),mul(rt,px)),mul(up,py)));float a;V q=shade(ro,d,0,&a);if(only&&a>0){float tt;int m;tt=march(ro,d,3.2f,12,&m,150);if(add(ro,mul(d,tt)).y<1.40f)a=0;}if(a>0){s=add(s,v3(mn(q.x,3),mn(q.y,3),mn(q.z,3)));A+=1;}}
+  for(int y=0;y<HH;y++)for(int x=0;x<WW;x++){V s=v3(0,0,0);float A=0;for(int k=0;k<Q*Q;k++){float px=((x+(k%Q+.5f)/Q)/WW*2-1),py=-((y+(k/Q+.5f)/Q)/HH*2-1)*HH/WW;V d=nrm(add(add(mul(f,zf),mul(rt,px)),mul(up,py)));float a;V q=shade(ro,d,0,&a);if(only&&a>0){float tt;int m;tt=march(ro,d,3.2f,12,&m,150);V h=add(ro,mul(d,tt));if(word(h)>.004f)a=0;}if(a>0){s=add(s,v3(mn(q.x,3),mn(q.y,3),mn(q.z,3)));A+=1;}}
    float*b=B+(y*WW+x)*4,i=1.f/(Q*Q);b[0]=s.x*i;b[1]=s.y*i;b[2]=s.z*i;b[3]=A*i;}
   fwrite(B,16,WW*HH,stdout);fflush(stdout);}
  return 0;}
