@@ -95,6 +95,7 @@ async function order(req, env) {
   if (name.length < 2) throw new E('اكتب الاسم'); if (!/^01[0125]\d{8}$/.test(ph)) throw new E('رقم الموبايل 11 رقمًا ويبدأ بـ 01'); if (ship && ad.length < 5) throw new E('اكتب عنوان التوصيل');
   const m = new Map(), L = (Array.isArray(b.it) ? b.it : []).slice(0, 30).map(x => ({ id: okId(x.id), q: int(x.q, 1, 10), cl: CLR.includes(x.cl) ? x.cl : '', sz: str(x.sz, 12) })); for (const x of L) m.set(x.id, x.q + (m.get(x.id) || 0));
   if (!m.size) throw new E('السلة فارغة'); if ([...m.values()].reduce((a, c) => a + c, 0) > 20) throw new E('الحد الأقصى 20 قطعة في الطلب الواحد');
+  if (JSON.parse((await db.prepare(`SELECT x FROM meta WHERE k='cfg'`).first())?.x || '{}').co) throw new E('الطلبات من الموقع مش متاحة دلوقتي');
   await limit(env, 'o' + (req.headers.get('cf-connecting-ip') || ''), 6, 3600);
   const opn = await db.prepare('SELECT count(*) n FROM orders WHERE ph=? AND st=0').bind(ph).first(); if (opn.n >= 2) throw new E('عندك طلبان لم يتأكدا بعد. انتظر اتصال المحل.');
   const ids = [...m.keys()], rows = (await db.prepare(`SELECT id,code,n,c,p,cost,q,cl,hc FROM prods WHERE ok=1 AND del=0 AND id IN (${ids.map(() => '?')})`).bind(...ids).all()).results;
@@ -186,7 +187,9 @@ async function op(env, u, o) {
     if (to === -1) st.push(...it.map(x => P(`UPDATE prods SET q=q+?,v=${V} WHERE id=?`, x.q, x.id)));
     st.push(P(`UPDATE orders SET st=?,v=${V} WHERE id=?`, to, r.id)) }
   else if (o.k === 'shift') { need(u, 'owner', 'cashier'); st = [P('INSERT INTO shifts VALUES(?,?,?,?,?)', id, tsOk(o.a), tsOk(o.b), JSON.stringify(o.x || {}).slice(0, 2000), u.name)] }
-  else if (o.k === 'cfg') { need(u, 'owner'); const c = o.c || {}; st = [bump(db), P(`INSERT OR REPLACE INTO meta VALUES('cfg',json_set(?,'$.cats',json(coalesce((SELECT json_extract(x,'$.cats') FROM meta WHERE k='cfg'),'[]'))))`, JSON.stringify({ ph: str(c.ph, 15), wa: str(c.wa, 15), ad: str(c.ad, 120), fee: int(c.fee || 0, 0, 5000), fb: url(c.fb), ig: url(c.ig), tt: url(c.tt), tg: url(c.tg), goal: int(c.goal || 0, 0, 1e9), xgoal: int(c.xgoal || 0, 0, 1e9) }))] }
+  // قفل الطلبات (co) وإخفاء الأسعار (hp) من على الموقع
+  else if (o.k === 'site') { need(u, 'owner', 'stock'); st = [bump(db), P(`INSERT OR IGNORE INTO meta VALUES('cfg','{}')`), ...['co', 'hp'].filter(k => k in o).map(k => P(`UPDATE meta SET x=json_set(x,'$.${k}',?) WHERE k='cfg'`, o[k] ? 1 : 0))] }
+  else if (o.k === 'cfg') { need(u, 'owner'); const c = o.c || {}; st = [bump(db), P(`INSERT OR REPLACE INTO meta VALUES('cfg',json_set(?,'$.co',coalesce((SELECT json_extract(x,'$.co') FROM meta WHERE k='cfg'),0),'$.hp',coalesce((SELECT json_extract(x,'$.hp') FROM meta WHERE k='cfg'),0),'$.cats',json(coalesce((SELECT json_extract(x,'$.cats') FROM meta WHERE k='cfg'),'[]'))))`, JSON.stringify({ ph: str(c.ph, 15), wa: str(c.wa, 15), ad: str(c.ad, 120), fee: int(c.fee || 0, 0, 5000), fb: url(c.fb), ig: url(c.ig), tt: url(c.tt), tg: url(c.tg), goal: int(c.goal || 0, 0, 1e9), xgoal: int(c.xgoal || 0, 0, 1e9) }))] }
   else throw new E('عملية غير معروفة');
   if (before) st = o.k === 'sale' ? [bump(db), ...o.it.map(x => P(`UPDATE prods SET q=q-?,v=${V} WHERE id=?`, x.q, x.id))] : [];
   try { await db.batch([P('INSERT INTO ops VALUES(?)', id), ...st]) } catch (e) { if (isDup(e)) return { dup: 1 }; if (isGuard(e)) throw new E('العملية اتسجلت قبل كده من جهاز آخر'); throw e }
