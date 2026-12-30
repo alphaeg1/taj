@@ -1,5 +1,5 @@
 {
-"v": 46,
+"v": 47,
 "shell": 2,
 "setup": {
 "shell": 4,
@@ -11,9 +11,9 @@
 "admin/admin.js": "99a1703546413d98174146c3e18d1c27deeebfd95a25a9e751d248fc8bbf74d7",
 "admin/admin.webmanifest": "295379f1dba7af2fa7ee17a99a8a09f4ffe6d6d64faa3612057cb459be49b333",
 "admin/index.html": "13179b541f7b672f797916b0f1a7b89d483b24752f53b434c906d8d8ad58cfdd",
-"app.css": "63e3413d794541870021ca1aa27421e8fdb362e22a698a8f451a1795deae30cf",
+"app.css": "d1a0be1b8ddac9db91c82b371b8c45519f41502e2286de7a1f4aaac60a039350",
 "config.js": "06bd1c9f298e9193cff64f8dc1a06839bf668e5cb985365845ad2857e30e0ab2",
-"core.js": "4c653cd78e8ea4529ca05a258616301898488593057124bb5733e3ea90f48d8b",
+"core.js": "853e8dff70518a0dca38f137d981fca5e87d8291aee057965cdf98b0069bd86c",
 "fonts/alex-ar.woff2": "e8d8ca61d4da1a1a38b9454dbae92be589185efc7af0af6046f6a11c60476e99",
 "fonts/alex-la.woff2": "98ccec0bc3c456332f8fd0fcaf81d26a4e010b7fc093f9781938f976df9ffbc4",
 "fonts/markazi-500.woff2": "cc32c6ba9cad7dd8502b40796987e6866ab12c9f7a39c505463ceb944f1b7d98",
