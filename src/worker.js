@@ -198,18 +198,7 @@ const url = x => { x = str(x, 200); return /^https:\/\//.test(x) ? x : '' };
 
 const shards = env => { const a = []; for (let i = 1; env['IMG' + i]; i++) a.push(env['IMG' + i]); return a };
 const picReady = new Set();
-// القطعة اللي تفضل نافدة 24 ساعة صورتها بتتمسح عشان المساحة، وبياناتها بتفضل. المهلة عشان لو رجعت بمرتجع أو طلب اتلغى
-const SOLD_MS = 864e5; let swept = 0;
-async function sweep(env) {
-  const db = env.DB, now = Date.now(); if (now - swept < 6e5) return; swept = now;
-  const go = await db.prepare(`INSERT INTO meta VALUES('sweep',?1) ON CONFLICT(k) DO UPDATE SET x=?1 WHERE CAST(x AS INTEGER)<?2 RETURNING x`).bind(String(now), now - 18e5).first(); if (!go) return;
-  await db.batch([db.prepare(`UPDATE prods SET z=0 WHERE z>0 AND q>0`), db.prepare(`UPDATE prods SET z=? WHERE z=0 AND q<=0 AND img<>''`).bind(now)]);
-  const held = (await db.prepare('SELECT it FROM orders WHERE st BETWEEN 0 AND 2').all()).results.map(x => x.it).join(' ');
-  const l = (await db.prepare(`SELECT id,img FROM prods WHERE z>0 AND z<? AND q<=0 AND img<>'' LIMIT 200`).bind(now - SOLD_MS).all()).results.filter(p => !held.includes(p.id)).slice(0, 80); if (!l.length) return;
-  const by = {}; for (const p of l) { const m = p.img.match(/^(\d+)-(.+)$/); if (m && env['IMG' + m[1]]) (by[m[1]] ||= []).push(m[2]) }
-  for (const [n, ids] of Object.entries(by)) { const r = (await env['IMG' + n].prepare(`DELETE FROM pics WHERE id IN (${ids.map(() => '?')}) RETURNING z`).bind(...ids).all()).results; if (r.length) await db.prepare('UPDATE store SET bytes=bytes-?,cnt=cnt-? WHERE n=?').bind(r.reduce((a, x) => a + x.z, 0), r.length, +n).run() }
-  await db.batch([bump(db), db.prepare(`UPDATE prods SET img='',z=0,v=${V} WHERE id IN (${l.map(() => '?')})`).bind(...l.map(p => p.id))]);
-}
+// مفيش أي مسح تلقائي لصور أو منتجات، بطلب صاحب المحل. المسح بإيد حد من جوه السيستم وبس. ممنوع ترجّعه
 // تصفير الحسابات: كل اللي فيه فلوس بيتمسح، والقطع وصورها وأسعارها وأكوادها وأعدادها بتفضل
 async function wipe(env, u, b) {
   const db = env.DB; await limit(env, 'w' + u.u, 6, 900); const r = await db.prepare('SELECT * FROM users WHERE u=?').bind(u.u).first(); if (await sha(r.salt + okKey(b.key)) !== r.hash) throw new E('كلمة السر غير صحيحة');
@@ -275,7 +264,7 @@ export default { async fetch(req, env, ctx) {
   let body; if (req.method === 'POST') body = await req.text();
   for (let n = 0; ; n++) try {
     if (isImg) { const r = await getImg(env, p); count(env, ctx); return r }
-    const r = json(await api(new Request(req.url, { method: req.method, headers: req.headers, body }), env, url)); count(env, ctx); if (p === '/api/sync') ctx.waitUntil(sweep(env).catch(e => /no such (table|column)/i.test(e.message) ? (swept = 0, build(env)) : console.error('sweep ' + e.message))); return r;
+    const r = json(await api(new Request(req.url, { method: req.method, headers: req.headers, body }), env, url)); count(env, ctx); return r;
   } catch (e) {
     if (e instanceof E) return json({ err: e.message }, e.s);
     const m = String(e?.message || e) + ' ' + String(e?.cause?.message || ''); console.error('خطأ: ' + p + ' ' + m);
