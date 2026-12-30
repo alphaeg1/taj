@@ -86,8 +86,15 @@ async function cat(env, since) {
   }
   let snap = 'null';
   if (since < +sv) snap = (await db.prepare(`SELECT x FROM meta WHERE k='snap'`).first()).x;
-  return `{"v":${r[3].results[0].v},"cfg":${r[0].results[0]?.x || '{}'},"snap":${snap},"d":[${r[2].results.map(x => x.j).join(',')}]}`;
+  return `{"v":${r[3].results[0].v},"cfg":${oldSite(r[0].results[0]?.x || '{}')},"snap":${snap},"d":[${r[2].results.map(x => x.j).join(',')}]}`;
 }
+
+// نسخة الموقع القديمة (قبل 4.8) ما تعرفش co و hp. بتعرض cfg.note في آخر الصفحة، فبنبعت فيه الشكل. النسخة الجديدة (فيها #clo) ما بتتأثرش
+const OLD = 'body:not(:has(#clo)) ', CLOSED = 'الطلبات من الموقع مش متاحة دلوقتي';
+function oldSite(x) { const c = JSON.parse(x); if (!c.co && !c.hp) return x; let r = '';
+  if (c.hp) r += `${OLD}.it .pc{font-size:0}${OLD}.it .pc>em{font-size:13px}${OLD}:is(.sale,.was,.dl,.sum,.tl[data-i=off],.tl[data-i=low],.gmr span,form[data-f=pick] .gold b,#sheet .ln small){display:none!important}`;
+  if (c.co) r += `${OLD}:is(.plus,.nav [data-a=cart],.facts,.ht p,form[data-f=pick],form[data-f=order]){display:none!important}${OLD}.nav{grid-template-columns:repeat(3,1fr)}${OLD}#hm::before,${OLD}#sheet .pn:has(form)::after{content:"${CLOSED}";display:block;padding:12px 16px;text-align:center;font-size:15px;color:var(--kg);background:var(--cd);border:1px solid var(--ln)}${OLD}#sheet .pn:has(form)::after{margin-top:18px;border-radius:4px}`;
+  return JSON.stringify({ ...c, note: `<style>${r}</style>` }) }
 
 async function order(req, env) {
   const b = await req.json(), db = env.DB, id = okId(b.id);
