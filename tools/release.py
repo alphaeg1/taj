@@ -8,3 +8,9 @@ s=(D/'sw.js').read_text();(D/'sw.js').write_text(re.sub(r"const V='taj-[^']+'",f
 # رقم النسخة على ملفات الموقع، عشان المتصفح ما يخلطش القديم بالجديد
 h=(D/'index.html').read_text();(D/'index.html').write_text(re.sub(r'((?:src|href)="[\w-]+\.(?:js|css))(?:\?v=\d+)?"',lambda m:f'{m[1]}?v={v}"',h))
 print('release',v)
+# ملفات كل صفحة بتتحمّل مع بعض: اسم متكرر بين ملفين بيوقف الصفحة كلها، فنوقف الرفع لو حصل
+import subprocess,sys,tempfile
+for g in (['core.js','shopui.js','site.js','fx.js'],['core.js','stock/stock.js'],['core.js','label.js','admin/admin.js']):
+    with tempfile.NamedTemporaryFile('w',suffix='.js',delete=False) as t:t.write('\n'.join((D/x).read_text() for x in g))
+    r=subprocess.run(['node','--check',t.name],capture_output=True,text=True)
+    if r.returncode:sys.exit('تعارض في '+' + '.join(g)+'\n'+r.stderr[:600])
