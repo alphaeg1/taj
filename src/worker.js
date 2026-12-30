@@ -1,3 +1,4 @@
+import { NC, NMS, NPX } from './names.js';
 // سيرفر تاج: مخزن واحد يقرأ منه الموقع والكاشير وتطبيق المخزن
 const SHARD_MAX = 470e6, DAY_REQ = 1e5;
 const H = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS', 'x-content-type-options': 'nosniff' };
@@ -130,6 +131,15 @@ const pxOf = async (db, c) => c < BPX.length ? BPX[c] : /\s([A-Z]{1,4})$/.exec(J
 const nextHc = x => x ? `(SELECT '${x}'||(coalesce(max(CAST(substr(hc,${x.length + 1}) AS INTEGER)),0)+1) FROM prods WHERE hc GLOB '${x}[0-9]*')` : `''`;
 // مرة واحدة بس: القطع اللي اترفعت قبل الترقيم تاخد أكوادها
 let filled = false;
+// تسمية وتوزيع «منتجات جديده» مرة واحدة بطلب صاحب المحل. القديم محفوظ في meta.nm1. الاسم أو القسم اللي هو كتبه ما بيتغيّرش
+let named = false;
+async function nameNew(db) { if (named) return; const m = (await db.prepare(`SELECT (SELECT 1 FROM meta WHERE k='nm1') d,(SELECT x FROM meta WHERE k='cfg') x`).first()); if (m.d) { named = true; return }
+  const cats = JSON.parse(m.x || '{}').cats || [], px = c => c < BPX.length ? BPX[c] : /\s([A-Z]{1,4})$/.exec(cats[c - BPX.length] || '')?.[1] || '', ix = x => { for (let i = 0; i < BPX.length + cats.length; i++) if (px(i) === x) return i; return -1 }, nw = ix('NEW'); if (nw < 0) return;
+  const rows = (await db.prepare(`SELECT id,code,n,c,hc FROM prods WHERE del=0 AND (n='' OR c=?) ORDER BY code`).bind(nw).all()).results, mx = {}, up = [], old = [];
+  for (const { hc } of (await db.prepare(`SELECT hc FROM prods WHERE hc<>''`).all()).results) { const h = /^([A-Z]+)(\d+)$/.exec(hc); if (h) mx[h[1]] = Math.max(mx[h[1]] || 0, +h[2]) }
+  for (const p of rows) { const n = p.n || NMS[p.code] || NC[p.code]?.[0] || ''; let c = p.c, hc = p.hc; if (p.c === nw) { const x = NC[p.code]?.[1] || NPX.find(([k]) => n.startsWith(k))?.[1], t = x ? ix(x) : -1; if (t >= 0) { c = t; if (!hc || /^NEW\d+$/.test(hc)) hc = x + (mx[x] = (mx[x] || 0) + 1) } }
+    if (n !== p.n || c !== p.c) { up.push({ i: p.id, n, c, h: hc }); old.push([p.id, p.n, p.c, p.hc]) } }
+  await db.batch([db.prepare(`INSERT INTO meta VALUES('nm1',?)`).bind(JSON.stringify(old)), bump(db), db.prepare(`UPDATE prods SET n=w.n,c=w.c,hc=w.h,v=${V} FROM (SELECT json_extract(value,'$.i') i,json_extract(value,'$.n') n,json_extract(value,'$.c') c,json_extract(value,'$.h') h FROM json_each(?)) w WHERE prods.id=w.i`).bind(JSON.stringify(up))]).catch(e => { if (!/UNIQUE/.test(e.message)) throw e }); named = true }
 async function fill(db) { if (filled) return; if (!(await db.prepare(`SELECT 1 FROM meta WHERE k='hc1'`).first())) { const r = (await db.prepare(`SELECT id,c FROM prods WHERE del=0 AND hc='' ORDER BY code LIMIT 500`).all()).results, a = []; for (const p of r) { const x = await pxOf(db, p.c); if (x) a.push(db.prepare(`UPDATE prods SET hc=${nextHc(x)},v=${V} WHERE id=? AND hc=''`).bind(p.id)) } await db.batch([db.prepare(`INSERT INTO meta VALUES('hc1','1')`), bump(db), ...a]).catch(e => { if (!/UNIQUE/.test(e.message)) throw e }) } filled = true }
 // المرتجع مسموح 12 ساعة بس من وقت البيع، وفوقها 5 دقايق لفرق ساعات الأجهزة
 const RET_MS = 432e5, inTime = (o, s) => { if (tsOk(o.ts) - s.ts > RET_MS + 3e5) throw new E('فات أكتر من 12 ساعة على الفاتورة، والمرتجع اتقفل') };
@@ -240,6 +250,7 @@ async function sync(env, u, v) {
 
 async function api(req, env, url) {
   const p = url.pathname.slice(5), post = req.method === 'POST', db = env.DB, ip = req.headers.get('cf-connecting-ip') || '';
+  if (p === 'pub/cat' || p === 'sync') await nameNew(db).catch(e => console.error(e));
   if (p === 'pub/cat') return cat(env, int(url.searchParams.get('v') || 0, 0, 1e12));
   if (p === 'pub/order' && post) return order(req, env);
   if (p.startsWith('pub/order/')) { const r = await db.prepare('SELECT no,st,t,ship FROM orders WHERE id=?').bind(okId(p.slice(10))).first(); if (!r) throw new E('الطلب غير موجود', 404); return r }
