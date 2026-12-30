@@ -190,8 +190,8 @@ async function op(env, u, o) {
   else throw new E('عملية غير معروفة');
   if (before) st = o.k === 'sale' ? [bump(db), ...o.it.map(x => P(`UPDATE prods SET q=q-?,v=${V} WHERE id=?`, x.q, x.id))] : [];
   try { await db.batch([P('INSERT INTO ops VALUES(?)', id), ...st]) } catch (e) { if (isDup(e)) return { dup: 1 }; if (isGuard(e)) throw new E('العملية اتسجلت قبل كده من جهاز آخر'); throw e }
-  if (res.drop) await dropImg(env, res.drop);
-  if (res.drops?.length) await dropImgs(env, res.drops);
+  // الصورة ما تتمسحش طول ما فيه قطعة تانية لسه بتستخدمها
+  const dl = [res.drop, ...(res.drops || [])].filter(Boolean); if (dl.length) { const used = new Set((await P('SELECT DISTINCT img FROM prods WHERE del=0 AND img IN (SELECT value FROM json_each(?))', JSON.stringify(dl)).all()).results.map(r => r.img)), l = dl.filter(x => !used.has(x)); if (l.length) await dropImgs(env, l) }
   return {};
 }
 const url = x => { x = str(x, 200); return /^https:\/\//.test(x) ? x : '' };
